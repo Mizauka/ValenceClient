@@ -163,10 +163,10 @@
 | `lean_body_mass_kg_override` | number | 否 | 预留的直接去脂体重 / LBM 实测覆盖值（kg），合法范围 `[15, 200]` |
 | `albumin_g_l` | number | 否 | 血清白蛋白浓度（g/L），合法范围 `[15, 65]`，缺省 `43.0`（仅非默认值时导出） |
 | `baseline_shbg_nmol_l` | number | 否 | 用户未用药/基线 SHBG（nmol/L），合法范围 `[5, 300]`；缺省时由中性基线与 BMI/体脂修饰推导 |
-| `age_years` | number | 否 | 预留年龄字段（岁），合法范围 `[10, 120]` |
+| `age_years` | number | 否 | 精确年龄（岁），合法范围 `[10, 120]`；同时存在 `age_bracket` 时以 `age_years` 为准 |
+| `age_bracket` | string | 否 | 基于客观人体发育与药代动力学里程碑划分的年龄区间枚举 ID：`early_puberty`（10–13 岁）、`late_adolescence`（14–17 岁）、`young_adult`（18–25 岁）、`prime_adult`（26–39 岁）、`midlife`（40–59 岁）、`older_adult`（60–74 岁）、`advanced_age`（75+ 岁）；详见 §10.10 |
 | `cyp_phenotypes` | object | 否 | 预留药物基因组酶表型映射（如 `{"CYP2D6": "IM"}`），衔接 P3 M5 |
 
 导出与导入规则：
 - 仅当至少存在一项非默认扩展生理字段（`UserPhysiology.hasExtendedProfile == true`）时在全量备份顶层写入 `physiology` 对象，同时在文件夹同步的 `user.json` 中通过 `ValenceUserData` 同口径持久化。
-- 导入时宽容过滤越界或非数值字段（不中断核心剂量/化验恢复），并与根级 `weight` 合并写入加密数据库 `DbUserProfiles`（schema v3）。
-
+- 导入时宽容过滤越界或非数值字段（不中断核心剂量/化验恢复），并与根级 `weight` 合并写入加密数据库 `DbUserProfiles`（schema v3，扩展字段序列化在 `physiology_extras_json`）。

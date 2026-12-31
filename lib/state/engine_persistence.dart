@@ -554,14 +554,17 @@ class EnginePersistence {
     return payload;
   }
 
-  /// Serializes reserved physiology extension hooks (`lean_body_mass_kg_override`,
-  /// `age_years`, `cyp_phenotypes`) for storage in `DbUserProfiles.physiologyExtrasJson`.
+  /// Serializes physiology extension fields (`lean_body_mass_kg_override`,
+  /// `age_years`, `age_bracket`, `cyp_phenotypes`) for storage in
+  /// `DbUserProfiles.physiologyExtrasJson`.
   static String? encodePhysiologyExtras(UserPhysiology physiology) {
     final map = <String, dynamic>{
       if (physiology.validLeanBodyMassOverrideKg != null)
         'lean_body_mass_kg_override': physiology.validLeanBodyMassOverrideKg,
       if (physiology.validAgeYears != null)
         'age_years': physiology.validAgeYears,
+      if (physiology.ageBracket != null)
+        'age_bracket': physiology.ageBracket!.id,
       if (physiology.cypPhenotypes.isNotEmpty)
         'cyp_phenotypes': physiology.cypPhenotypes,
     };

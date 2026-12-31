@@ -80,3 +80,20 @@
   3. `ValenceDrugDataList` 仓库同步清理全部实验性化学品（RC / `black_zone`），仅保留常见 OTC/补剂、常见处方药、常见精神科药、一类/二类管制药物（临床精麻与传统经典管制物）及常见激素类药物（HRT），并在根目录提供标准 `valence_library.json` 清单，作为首个标准药物库示范仓库。
 - 原因：客户端本体与药物数据解耦后，既避免应用本体默认携带任何敏感/受控物质清单，又允许用户按自身需求与合规边界自行导入、更新、组合不同药物库（含 HRT、临床精神科或自定义团队库），同时导入后全部内容保存在本机加密库内，保持 100% 离线可用。
 - 影响：§30.1、§30.6、§30.9、`lib/services/database/valence_database.dart`、`lib/services/drug_library_loader.dart`、`lib/state/engine_store.dart`、`lib/state/package_insert_repository.dart`、`lib/ui/widgets/custom_drug_sets_panel.dart`、`lib/ui/views/onboarding/onboarding_flow_view.dart`。
+
+## §10.10 年龄参数支持精确值与基于客观人体发育的 7 档年龄区间
+
+- 日期：2026-12-31
+- 决定：
+  1. 在 `UserPhysiology` 与设置页生理档案中同时支持可选的**精确年龄**（`age_years`，合法范围 `[10, 120]`）与**年龄区间**（`age_bracket`），不填则保持纯体重/纯体成分历史口径无损兼容；两者同时存在时以精确年龄优先。
+  2. 年龄区间不按任意整十岁切分，而是按客观人体发育与临床药代动力学（ICH E11/E7、肾小球滤过率 GFR 与肝血流随龄演化、Tanner 青春期 SHBG 跃迁与中老年肌少症拐点）划分为 7 档：
+     - `early_puberty`（10–13 岁，代表龄 12 岁）：青春早期（Tanner I–III，SHBG 尚未完全降至成人基线，相对体液与单位体重代谢率偏高）
+     - `late_adolescence`（14–17 岁，代表龄 16 岁）：青春中后期（生长与性成熟过渡，CYP/肾脏发育接近成人峰值）
+     - `young_adult`（18–25 岁，代表龄 22 岁）：青年成熟期（骨骺闭合、GFR 与肝血流处生理峰值，前额叶髓鞘化完成至约 25 岁）
+     - `prime_adult`（26–39 岁，代表龄 32 岁）：成年稳定期（PopPK 成人基准段，参考锚点 30 岁对应全部年龄乘子 = 1.0）
+     - `midlife`（40–59 岁，代表龄 50 岁）：中年过渡期（40 岁起出现肌少症体脂缓增、GFR 与肝血流缓降及 SHBG 缓升）
+     - `older_adult`（60–74 岁，代表龄 67 岁）：老年早期（肾滤过储备下降约 25–35%，I 相肝清除与体液占比明显回落）
+     - `advanced_age`（75+ 岁，代表龄 80 岁）：高龄期（肾脏与肝血流储备显著下降，亲水药 $V_d$ 缩小、亲脂药半衰期延长、SHBG 偏高）
+  3. 算法按 30 岁为 `1.0` 连续锚点，将有效年龄接入四条互不重复计数的生理通道：① 仅通过 BMI 估算 LBM 时叠加 Deurenberg 方向肌少症体脂修正（显式填写体脂率或 LBM 时不覆盖）；② 区分肾清除占比与肝 I 相 / II 相葡萄糖醛酸化路径缩放消除速率 $k_e$；③ 无体成分输入时按 Watson 体液随龄衰减修正酒精 Widmark $r$；④ 按全生命周期 SHBG 曲线（青春早期偏高、18–35 岁成人平台、35 岁后缓升）修饰未用药基线 SHBG（用户显式填写 `baseline_shbg_nmol_l` 时不覆盖）。
+- 原因：兼顾隐私保护（用户无需填写精确年龄或每年手动更新）与临床药理准确性，使青春期与中老年用户的肾/肝清除差异、体液变化及 SHBG 趋势有据可循。
+- 影响：§20.11、`valence_pkpd`（`AgeBracket`、`UserPhysiology`、`predictE2HrtShbg`）、`lib/state/engine_persistence.dart`、`lib/ui/widgets/physiology_settings_section.dart`、`lib/ui/widgets/e2_shbg_prediction_card.dart`、`lib/i18n/domains/physiology_shbg_messages.dart`。

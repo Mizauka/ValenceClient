@@ -101,6 +101,7 @@ void main() {
             bodyFatPercent: 26.5,
             albuminGL: 44.0,
             baselineShbgNmolL: 48.0,
+            ageBracket: AgeBracket.midlife,
             cypPhenotypes: {'CYP2D6': 'IM'},
           ),
         );
@@ -120,6 +121,8 @@ void main() {
         expect(store2.physiology.bodyFatPercent, closeTo(26.5, 1e-6));
         expect(store2.physiology.albuminGL, closeTo(44.0, 1e-6));
         expect(store2.physiology.baselineShbgNmolL, closeTo(48.0, 1e-6));
+        expect(store2.physiology.ageBracket, AgeBracket.midlife);
+        expect(store2.physiology.effectiveAgeYears, closeTo(50.0, 1e-6));
         expect(store2.physiology.cypPhenotypes['CYP2D6'], 'IM');
       },
     );
@@ -443,10 +446,11 @@ void main() {
         expect(afterReset.weightKg, closeTo(66.0, 1e-6));
         expect(afterReset.heightCm, isNull);
         expect(afterReset.bodyFatPercent, isNull);
+        expect(afterReset.ageYears, isNull);
+        expect(afterReset.ageBracket, isNull);
         expect(afterReset.albuminGL, closeTo(kDefaultAlbuminGL, 1e-6));
         expect(afterReset.baselineShbgNmolL, isNull);
-        // Reserved hidden extension hooks must remain intact
-        expect(afterReset.ageYears, closeTo(29.0, 1e-6));
+        // Non-UI reserved extension hooks must remain intact
         expect(afterReset.leanBodyMassKgOverride, closeTo(50.0, 1e-6));
         expect(afterReset.cypPhenotypes['CYP2D6'], 'IM');
 
@@ -516,6 +520,169 @@ void main() {
         await tester.pumpAndSettle();
         expect(tapped, isTrue);
         expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'Developmental age UI supports exact age & 7 objective brackets, persists through DB & §20.11 backup, updates SHBG card, and renders across 4 locales',
+      (tester) async {
+        SharedPreferences.setMockInitialValues({});
+        final ctrl = ValenceAppController();
+        await ctrl.init(
+          presetDrugs: _loadHrtAndAlcoholPresets(),
+          useInMemoryDatabase: true,
+        );
+        addTearDown(ctrl.dispose);
+
+        await tester.pumpWidget(
+          ValenceScope(
+            controller: ctrl,
+            child: MaterialApp(
+              theme: ctrl.theme.materialTheme,
+              home: Scaffold(
+                body: SingleChildScrollView(
+                  child: SizedBox(
+                    width: 320,
+                    child: PhysiologySettingsSection(ctrl: ctrl),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // 1. Switch to Exact age mode, test invalid age rejection, then save 68 yr
+        final pMsg = ctrl.messages.physiologyShbg;
+        await tester.tap(find.text(pMsg.ageModeExact));
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const ValueKey('settings-age-exact-input')),
+          findsOneWidget,
+        );
+
+        await tester.enterText(
+          find.byKey(const ValueKey('settings-age-exact-input')),
+          '8',
+        );
+        await tester.tap(
+          find.byKey(const ValueKey('settings-physiology-save-btn')),
+        );
+        await tester.pumpAndSettle();
+        expect(ctrl.engine.physiology.validAgeYears, isNull);
+
+        await tester.enterText(
+          find.byKey(const ValueKey('settings-age-exact-input')),
+          '68',
+        );
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const ValueKey('settings-age-stage-badge')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const ValueKey('settings-age-clearance-badge')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const ValueKey('settings-age-stage-note')),
+          findsOneWidget,
+        );
+
+        await tester.tap(
+          find.byKey(const ValueKey('settings-physiology-save-btn')),
+        );
+        await tester.pumpAndSettle();
+        expect(ctrl.engine.physiology.validAgeYears, closeTo(68.0, 1e-6));
+        expect(ctrl.engine.physiology.ageBracket, isNull);
+        expect(
+          ctrl.engine.physiology.effectiveAgeBracket,
+          AgeBracket.olderAdult,
+        );
+
+        // 2. Switch to developmental Stage bracket mode (pre-selects olderAdult from 68)
+        //    and save, verifying exact ageYears is cleared and age_bracket round-trips §20.11
+        await tester.tap(find.text(pMsg.ageModeBracket));
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const ValueKey('settings-age-bracket-select')),
+          findsOneWidget,
+        );
+        await tester.tap(
+          find.byKey(const ValueKey('settings-physiology-save-btn')),
+        );
+        await tester.pumpAndSettle();
+        expect(ctrl.engine.physiology.validAgeYears, isNull);
+        expect(ctrl.engine.physiology.ageBracket, AgeBracket.olderAdult);
+
+        final exported = ctrl.exportFullBackupJson();
+        final decoded = jsonDecode(exported) as Map<String, dynamic>;
+        final physSlice = decoded['physiology'] as Map<String, dynamic>;
+        expect(physSlice['age_bracket'], 'older_adult');
+        expect(physSlice.containsKey('age_years'), isFalse);
+
+        // Re-import into a fresh controller to prove §20.11 round-trip
+        final ctrl2 = ValenceAppController();
+        await ctrl2.init(
+          presetDrugs: _loadHrtAndAlcoholPresets(),
+          useInMemoryDatabase: true,
+        );
+        addTearDown(ctrl2.dispose);
+        await ctrl2.importFullBackupJson(exported);
+        expect(ctrl2.engine.physiology.ageBracket, AgeBracket.olderAdult);
+        expect(ctrl2.engine.physiology.validAgeYears, isNull);
+        expect(ctrl2.engine.physiology.effectiveAgeYears, closeTo(67.0, 1e-6));
+
+        // 3. E2 HRT SHBG prediction displays age factor badge for olderAdult
+        final nowH = DateTime.now().millisecondsSinceEpoch / 3600000.0;
+        await ctrl2.engine.addDose(
+          DoseRecord(
+            doseId: 'age-e2',
+            drugId: 'hrt_e2',
+            doseAmount: 2.0,
+            timestamp: nowH - 3.0,
+            route: 'oral',
+          ),
+        );
+        final olderPred = ctrl2.engine.e2ShbgPrediction!;
+        expect(olderPred.ageShbgFactor, greaterThan(1.25));
+
+        // 4. Verify all 4 locales render PhysiologySettingsSection + E2ShbgPredictionCard
+        //    on 320px width with zero layout overflow
+        for (final loc in VlLocale.values) {
+          final msgs = getPhysiologyShbgMessages(loc);
+          await tester.pumpWidget(
+            ValenceScope(
+              controller: ctrl2,
+              child: MaterialApp(
+                theme: ctrl2.theme.materialTheme,
+                home: Scaffold(
+                  body: SingleChildScrollView(
+                    child: SizedBox(
+                      width: 320,
+                      child: Column(
+                        children: [
+                          PhysiologySettingsSection(ctrl: ctrl2),
+                          const SizedBox(height: 8),
+                          E2ShbgPredictionCard(
+                            prediction: olderPred,
+                            messages: msgs,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+          expect(
+            find.byKey(const ValueKey('e2-shbg-age-factor-badge')),
+            findsOneWidget,
+          );
+          expect(tester.takeException(), isNull);
+        }
       },
     );
   });
