@@ -58,8 +58,8 @@
 
 ## P2：客户端工具、边界安全与性能优化（`ValenceClient`）
 
-- [ ] **10. 对齐阿片 MME 换算表至单一 CDC 2022 标准**（`lib/ui/views/tools/tools_math.dart`）
-  - 当前混用了 CDC 2022（曲马多 0.2、氢吗啡酮 5.0）与 CDC 2016 美沙酮分段表（4/8/10/12），统一为 CDC 2022 指南（美沙酮 4.7）并补充美沙酮非线性药代动力学与禁止直接等镇痛轮换的四语警示说明。
+- [x] **10. 对齐阿片 MME 换算表至单一 CDC 2022 标准**（`lib/ui/views/tools/tools_math.dart`）
+  - 已移除混用的 CDC 2016 美沙酮分段表（4/8/10/12），统一采用 CDC 2022 指南系数（美沙酮 4.7）并补充美沙酮非线性药代动力学与禁止直接等镇痛轮换的四语警示说明。
 
 - [ ] **11. 改进客户端稳态计算器与体内清除 ETA**（`lib/ui/views/tools/tools_math.dart`、`lib/ui/views/insights/insights_models.dart`）
   - `computeSteadyState` 支持可选吸收速率 $k_a$（Bateman 叠加与精确稳态峰/谷/达峰时间），避免口服/缓释药物峰谷比被 IV 瞬时模型高估。

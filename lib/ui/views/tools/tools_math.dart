@@ -423,6 +423,7 @@ double convertFromDiazepamMg(
 
 // ---------------------------------------------------------------------------
 // 5. Published CDC 2022 Oral Morphine Milligram Equivalents (MME)
+//    Reference: Dowell et al., MMWR Recomm Rep 2022;71(RR-3):1–95, Table 1.
 // ---------------------------------------------------------------------------
 
 class OpioidMmeEntry {
@@ -432,7 +433,8 @@ class OpioidMmeEntry {
     required this.zhName,
     required this.factor,
     required this.unit,
-    this.isTieredMethadone = false,
+    this.hasNonlinearCaution = false,
+    this.isSupplementalReference = false,
   });
 
   final String id;
@@ -440,7 +442,15 @@ class OpioidMmeEntry {
   final String zhName;
   final double factor;
   final String unit;
-  final bool isTieredMethadone;
+
+  /// True for agents such as methadone whose real-world pharmacokinetics and
+  /// potency are nonlinear and highly variable despite a single CDC 2022
+  /// surveillance factor (4.7).
+  final bool hasNonlinearCaution;
+
+  /// True for clinical reference entries outside CDC 2022 Table 1 (e.g.,
+  /// dihydrocodeine, meperidine).
+  final bool isSupplementalReference;
 }
 
 const List<OpioidMmeEntry> kOpioidMmeEntries = [
@@ -471,6 +481,7 @@ const List<OpioidMmeEntry> kOpioidMmeEntries = [
     zhName: '双氢可待因',
     factor: 0.25,
     unit: 'mg/day',
+    isSupplementalReference: true,
   ),
   OpioidMmeEntry(
     id: 'tapentadol',
@@ -513,6 +524,7 @@ const List<OpioidMmeEntry> kOpioidMmeEntries = [
     zhName: '哌替啶 (杜冷丁)',
     factor: 0.1,
     unit: 'mg/day',
+    isSupplementalReference: true,
   ),
   OpioidMmeEntry(
     id: 'fentanyl_patch',
@@ -523,23 +535,16 @@ const List<OpioidMmeEntry> kOpioidMmeEntries = [
   ),
   OpioidMmeEntry(
     id: 'methadone',
-    enName: 'Methadone (tiered)',
-    zhName: '美沙酮 (分段非线形)',
-    factor: 4.0,
+    enName: 'Methadone (CDC 2022 · nonlinear)',
+    zhName: '美沙酮 (CDC 2022 · 非线性)',
+    factor: 4.7,
     unit: 'mg/day',
-    isTieredMethadone: true,
+    hasNonlinearCaution: true,
   ),
 ];
 
 double computeOpioidDailyMme(OpioidMmeEntry entry, double dailyDose) {
-  if (dailyDose <= 0) return 0.0;
-  if (entry.isTieredMethadone) {
-    // CDC 2022 tiered factors for daily methadone dose
-    if (dailyDose <= 20.0) return dailyDose * 4.0;
-    if (dailyDose <= 40.0) return dailyDose * 8.0;
-    if (dailyDose <= 60.0) return dailyDose * 10.0;
-    return dailyDose * 12.0;
-  }
+  if (!dailyDose.isFinite || dailyDose <= 0) return 0.0;
   return dailyDose * entry.factor;
 }
 
