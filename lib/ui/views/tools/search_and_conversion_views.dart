@@ -886,6 +886,10 @@ class _OpioidMmeToolViewState extends State<OpioidMmeToolView> {
         String labelOf(OpioidMmeEntry e) =>
             it.isZh ? '${e.zhName} (${e.enName})' : e.enName;
 
+        final hasMethadoneCaution =
+            current.hasNonlinearCaution ||
+            _entries.any((e) => e.entry.hasNonlinearCaution);
+
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -906,6 +910,23 @@ class _OpioidMmeToolViewState extends State<OpioidMmeToolView> {
                 ),
               ),
             ),
+            if (hasMethadoneCaution) ...[
+              const SizedBox(height: 8),
+              Container(
+                key: const ValueKey('tool-mme-methadone-caution'),
+                color: t.warning.soft,
+                padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+                child: Text(
+                  it.mmeMethadoneCautionText,
+                  style: TextStyle(
+                    color: t.warning.text,
+                    fontSize: scale.fontXs,
+                    height: 1.45,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
             const SizedBox(height: 12),
             Text(
               it.mmeDrugLabel,
@@ -1084,9 +1105,9 @@ class _OpioidMmeToolViewState extends State<OpioidMmeToolView> {
                             ),
                           ),
                           Text(
-                            kOpioidMmeEntries[i].isTieredMethadone
-                                ? '×4 / ×8 / ×10 / ×12'
-                                : '×${formatDoseAmount(kOpioidMmeEntries[i].factor)}',
+                            '×${formatDoseAmount(kOpioidMmeEntries[i].factor)}'
+                            '${kOpioidMmeEntries[i].hasNonlinearCaution ? '*' : ''}'
+                            '${kOpioidMmeEntries[i].isSupplementalReference ? '†' : ''}',
                             style: TextStyle(
                               color: t.textSecondary,
                               fontSize: scale.fontSm,
@@ -1101,6 +1122,15 @@ class _OpioidMmeToolViewState extends State<OpioidMmeToolView> {
                     ),
                   ],
                 ],
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              it.mmeTableFootnote,
+              style: TextStyle(
+                color: t.textMuted,
+                fontSize: scale.fontXs,
+                height: 1.4,
               ),
             ),
           ],
