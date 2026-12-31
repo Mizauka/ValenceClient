@@ -53,7 +53,7 @@ Everything runs on your own device. No account, no analytics, no server.
 
 ### Understand
 
-- 122 drug–drug interaction rules across 24 substance classes (117 active alert
+- 244 drug–drug interaction rules across 33 substance classes (238 active alert
   rules including critical intra-class warnings, plus 5 `lowRisk` lookup-only
   reference notes). Every rule carries its `sources` and a `reviewed_at` date;
   only classes from enabled journal groups are shown.
