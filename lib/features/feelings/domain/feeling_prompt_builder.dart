@@ -265,6 +265,7 @@ String _formatSubstanceState(
 
 String _targetOccupancyPrefix(PdTargetGroup? group) => switch (group) {
   PdTargetGroup.sert => 'SERT',
+  PdTargetGroup.net => 'NET',
   PdTargetGroup.d2 => 'D2',
   PdTargetGroup.gabaBzd => 'GABA',
   PdTargetGroup.nmda => 'NMDA',

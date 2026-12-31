@@ -33,7 +33,14 @@ class TimelinePkPdCache {
       for (final v in src) {
         if (v > peak) peak = v;
       }
-      final pgMlFactor = convertConcentration(1.0, r.displayUnit, 'pg/mL');
+      final pgMlFactor =
+          tryConvertConcentration(
+            1.0,
+            r.displayUnit,
+            'pg/mL',
+            r.molecularWeight,
+          ) ??
+          1e6;
       final entry = TimelineCachedPkEntry(
         groupIdLower: r.groupId.toLowerCase(),
         drugNameLower: r.drugName.toLowerCase(),

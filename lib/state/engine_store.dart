@@ -151,6 +151,8 @@ abstract class _EngineStoreBase extends ChangeNotifier {
   List<Plan> _plans = const [];
 
   List<SimulationOutput> _rawResults = const [];
+  List<SimulationOutput> _calibratedPkResults = const [];
+  Set<String> _calibratedGroupIds = const {};
   Map<String, CalibrationBand> _calibrationBands = const {};
   List<SubstanceSummary> _summaries = const [];
   List<EffectSeries> _effectSeries = const [];
@@ -185,6 +187,7 @@ abstract class _EngineStoreBase extends ChangeNotifier {
   List<Plan> get plans => _plans;
 
   List<SimulationOutput> get rawResults => _rawResults;
+  List<SimulationOutput> get calibratedPkResults => _calibratedPkResults;
   Map<String, CalibrationBand> get calibrationBands => _calibrationBands;
   List<SubstanceSummary> get summaries => _summaries;
   List<EffectSeries> get effectSeries => _effectSeries;
@@ -192,6 +195,23 @@ abstract class _EngineStoreBase extends ChangeNotifier {
   List<EffectSummary> get effectSummaries => _effectSummaries;
   List<SubstanceToleranceState> get toleranceStates => _toleranceStates;
   bool get hasEffectDoses => _effectSeries.isNotEmpty;
+
+  bool isDrugLabCalibrated(String drugId, {String? groupId}) {
+    if (_calibratedGroupIds.isEmpty) return false;
+    if (groupId != null &&
+        groupId.isNotEmpty &&
+        _calibratedGroupIds.contains(groupId.toLowerCase())) {
+      return true;
+    }
+    if (_calibratedGroupIds.contains(drugId.toLowerCase())) return true;
+    final rec = _engine.getDrug(drugId);
+    if (rec != null) {
+      final resolved = resolveDrugGroupId(rec).toLowerCase();
+      if (_calibratedGroupIds.contains(resolved)) return true;
+      if (_calibratedGroupIds.contains(rec.name.toLowerCase())) return true;
+    }
+    return false;
+  }
 
   SubstanceToleranceState? toleranceStateFor(String drugId) {
     for (final s in _toleranceStates) {
@@ -283,6 +303,8 @@ abstract class _EngineStoreBase extends ChangeNotifier {
     _labResults = const [];
     _calibModel = CalibrationModelType.ratio;
     _rawResults = const [];
+    _calibratedPkResults = const [];
+    _calibratedGroupIds = const {};
     _calibrationBands = const {};
     _summaries = const [];
     _effectSeries = const [];
@@ -825,6 +847,8 @@ abstract class _EngineStoreBase extends ChangeNotifier {
     _appliedGeneration = resp.generation;
     _lastRecomputedGroupCount = resp.lastRecomputedGroupCount;
     _rawResults = resp.rawResults;
+    _calibratedPkResults = resp.calibratedPkResults;
+    _calibratedGroupIds = resp.calibratedGroupIds;
     _calibrationBands = resp.calibrationBands;
     _summaries = resp.summaries;
     _effectSeries = resp.effectSeries;
@@ -940,6 +964,7 @@ abstract class _EngineStoreBase extends ChangeNotifier {
       config: _ddiConfig,
       nowH: nowH,
       weightKg: _engine.getWeight(),
+      pkResults: _calibratedPkResults,
     );
     var changed = next.length != _activeDdiWarnings.length;
     if (!changed) {

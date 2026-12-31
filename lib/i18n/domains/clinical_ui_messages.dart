@@ -24,6 +24,7 @@ class ClinicalUiMessages {
     required this.unsupportedBackupVersionError,
     required this.importDiagnosticsSuffix,
     required this.defaultLabGroupLabels,
+    required this.labCalibratedPdBadge,
   });
 
   final bool isZh;
@@ -52,6 +53,7 @@ class ClinicalUiMessages {
   })
   importDiagnosticsSuffix;
   final Map<String, String> defaultLabGroupLabels;
+  final String labCalibratedPdBadge;
 
   String therapeuticZoneLabel(TherapeuticZoneStatus zone) => switch (zone) {
     TherapeuticZoneStatus.inRange => inWindowBadge,
@@ -109,6 +111,7 @@ final Map<VlLocale, ClinicalUiMessages> kClinicalUiMessages = {
       'BICA': 'Bicalutamide (BICA)',
       'P4': 'Progesterone (P4)',
     },
+    labCalibratedPdBadge: 'Lab calibrated',
   ),
   VlLocale.zhTW: ClinicalUiMessages(
     isZh: true,
@@ -150,6 +153,7 @@ final Map<VlLocale, ClinicalUiMessages> kClinicalUiMessages = {
       'BICA': '比卡魯胺 (BICA)',
       'P4': '黃體酮 (P4)',
     },
+    labCalibratedPdBadge: '已套用化驗校準',
   ),
   VlLocale.ja: ClinicalUiMessages(
     isZh: false,
@@ -191,6 +195,7 @@ final Map<VlLocale, ClinicalUiMessages> kClinicalUiMessages = {
       'BICA': 'ビカルタミド (BICA)',
       'P4': 'プロゲステロン (P4)',
     },
+    labCalibratedPdBadge: '検査値校正済み',
   ),
   VlLocale.zhCN: ClinicalUiMessages(
     isZh: true,
@@ -232,6 +237,7 @@ final Map<VlLocale, ClinicalUiMessages> kClinicalUiMessages = {
       'BICA': '比卡鲁胺 (BICA)',
       'P4': '黄体酮 (P4)',
     },
+    labCalibratedPdBadge: '已应用化验校准',
   ),
 };
 

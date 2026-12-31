@@ -86,10 +86,16 @@ bool isPkSummaryActiveForHome(
 }) {
   final cur = summary.calibratedCurrent ?? summary.current;
   final peak = summary.calibratedPeak ?? summary.peak;
-  final curInPgMl = convertConcentration(cur, summary.unit, 'pg/mL');
+  final curInPgMl = tryConvertConcentration(
+    cur,
+    summary.unit,
+    'pg/mL',
+    summary.molecularWeight ?? 0.0,
+  );
+  final aboveFloor = curInPgMl != null ? curInPgMl > 0.01 : cur > 1e-6;
   if (cur.isFinite &&
       cur > 0 &&
-      curInPgMl > 0.01 &&
+      aboveFloor &&
       peak > 0 &&
       cur >= peak * 0.005) {
     return true;
@@ -236,6 +242,11 @@ EffectTileData _buildSingleEffectTile(
     badgeLabel = getLocalizedEffectPhaseLabel(s.phase, loc);
     badgePrimaryTone = s.phase == EffectPhase.peak;
   }
+  if (s.isLabCalibrated) {
+    secondaryBadgeLabel = secondaryBadgeLabel != null
+        ? '$secondaryBadgeLabel · ${msg.clinical.labCalibratedPdBadge}'
+        : msg.clinical.labCalibratedPdBadge;
+  }
 
   final peakPct =
       ((applyTolerance
@@ -283,8 +294,9 @@ String buildOccupancyHeaderMeta(List<EffectSummary> occupancySummaries) {
       'SERT',
     if (occupancySummaries.any(
       (s) =>
-          s.currentSecondaryOccupancy != null &&
-          s.currentSecondaryOccupancy! >= 0.15,
+          s.targetGroup == PdTargetGroup.net ||
+          (s.currentSecondaryOccupancy != null &&
+              s.currentSecondaryOccupancy! >= 0.15),
     ))
       'NET',
     if (occupancySummaries.any((s) => s.targetGroup == PdTargetGroup.d2)) 'D2',

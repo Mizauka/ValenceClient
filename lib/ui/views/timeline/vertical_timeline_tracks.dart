@@ -99,11 +99,14 @@ List<VerticalCurveTrack> buildVerticalCurveTracks({
   double resolvePkScaleMax(SimulationOutput r, CalibrationBand? band) {
     if (activeTarget != null &&
         r.groupId.toLowerCase() == activeTarget.groupId.toLowerCase()) {
-      final high = convertConcentration(
-        activeTarget.bands.highMax,
-        activeTarget.unit,
-        r.displayUnit,
-      );
+      final high =
+          tryConvertConcentration(
+            activeTarget.bands.highMax,
+            activeTarget.unit,
+            r.displayUnit,
+            r.molecularWeight,
+          ) ??
+          0.0;
       if (high > 0) {
         return high * 1.15;
       }
@@ -111,7 +114,14 @@ List<VerticalCurveTrack> buildVerticalCurveTracks({
     final drug = findDrugForOutput(r);
     final tr = resolveTherapeuticRange(drug);
     if (tr != null) {
-      final high = convertConcentration(tr.highMax, tr.unit, r.displayUnit);
+      final high =
+          tryConvertConcentration(
+            tr.highMax,
+            tr.unit,
+            r.displayUnit,
+            r.molecularWeight,
+          ) ??
+          0.0;
       if (high > 0) return high * 1.1;
     }
     var peak = 0.0;
@@ -222,16 +232,22 @@ List<VerticalCurveTrack> buildVerticalCurveTracks({
       double? bandMax;
       if (activeTarget != null &&
           r.groupId.toLowerCase() == activeTarget.groupId.toLowerCase()) {
-        final lo = convertConcentration(
-          activeTarget.bands.midMin,
-          activeTarget.unit,
-          r.displayUnit,
-        );
-        final hi = convertConcentration(
-          activeTarget.bands.midMax,
-          activeTarget.unit,
-          r.displayUnit,
-        );
+        final lo =
+            tryConvertConcentration(
+              activeTarget.bands.midMin,
+              activeTarget.unit,
+              r.displayUnit,
+              r.molecularWeight,
+            ) ??
+            0.0;
+        final hi =
+            tryConvertConcentration(
+              activeTarget.bands.midMax,
+              activeTarget.unit,
+              r.displayUnit,
+              r.molecularWeight,
+            ) ??
+            0.0;
         if (lo > 0 && hi > 0 && scaleMax > 0) {
           bandMin = (lo / scaleMax).clamp(0.0, 1.0);
           bandMax = (hi / scaleMax).clamp(0.0, 1.0);

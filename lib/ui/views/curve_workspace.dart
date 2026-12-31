@@ -213,11 +213,20 @@ class _CurveWorkspaceState extends State<CurveWorkspace> {
       HomeCardId.tolerancePreview => hasTolerance,
     };
 
+    final acuteCalibrated = acuteSummaries.any((s) => s.isLabCalibrated);
+    final occCalibrated = occupancySummaries.any((s) => s.isLabCalibrated);
+    final occMetaParts = [
+      if (occupancyHeaderMeta.isNotEmpty) occupancyHeaderMeta,
+      if (occCalibrated) msg.clinical.labCalibratedPdBadge,
+    ];
+
     String? headerMeta(HomeCardId id) => switch (id) {
       HomeCardId.pk => msg.dashboard.pkHeaderMeta(pkTiles.length),
-      HomeCardId.subjectiveEffect => 'PD · 0%–100%',
+      HomeCardId.subjectiveEffect => acuteCalibrated
+          ? 'PD · 0%–100% · ${msg.clinical.labCalibratedPdBadge}'
+          : 'PD · 0%–100%',
       HomeCardId.targetOccupancy =>
-        occupancyHeaderMeta.isNotEmpty ? occupancyHeaderMeta : null,
+        occMetaParts.isNotEmpty ? occMetaParts.join(' · ') : null,
       HomeCardId.stateNotes =>
         stateNotesCount > 0 ? msg.feelings.groupCountBadge(stateNotesCount) : null,
       HomeCardId.todayDoses =>

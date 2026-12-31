@@ -153,6 +153,24 @@ class InsightsToleranceSection extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(width: 6),
+                    if (chartStates.any(
+                      (s) => ctrl.engine.isDrugLabCalibrated(
+                        s.drugId,
+                        groupId: s.groupId,
+                      ),
+                    )) ...[
+                      VlPillBadge(
+                        label: ctrl.messages.clinical.labCalibratedPdBadge,
+                        backgroundColor: t.secondary.soft,
+                        textColor: t.secondary.text,
+                        fontSize: scale.fontXs,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 1.5,
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                    ],
                     Text(
                       '0–100%',
                       style: TextStyle(

@@ -6,6 +6,7 @@ class SubstanceSummary {
     this.zhName,
     required this.groupId,
     required this.unit,
+    this.molecularWeight,
     required this.peak,
     required this.peakTimeH,
     required this.current,
@@ -18,6 +19,7 @@ class SubstanceSummary {
   final String? zhName;
   final String groupId;
   final String unit;
+  final double? molecularWeight;
   final double peak;
   final double peakTimeH;
   final double current;
@@ -49,6 +51,7 @@ class EffectSummary {
     this.cautionLevel,
     this.currentSecondaryOccupancy,
     this.currentClinicalOnset,
+    this.isLabCalibrated = false,
   });
 
   final String drugId;
@@ -72,6 +75,7 @@ class EffectSummary {
   final double? cautionLevel;
   final double? currentSecondaryOccupancy;
   final double? currentClinicalOnset;
+  final bool isLabCalibrated;
 
   bool get isMaintenance => pdMode == PdMode.occupancy;
 }
@@ -112,6 +116,8 @@ class PkpdRecomputeResponse {
     required this.generation,
     required this.lastRecomputedGroupCount,
     required this.rawResults,
+    required this.calibratedPkResults,
+    required this.calibratedGroupIds,
     required this.calibrationBands,
     required this.summaries,
     required this.effectSeries,
@@ -124,6 +130,8 @@ class PkpdRecomputeResponse {
   final int generation;
   final int lastRecomputedGroupCount;
   final List<SimulationOutput> rawResults;
+  final List<SimulationOutput> calibratedPkResults;
+  final Set<String> calibratedGroupIds;
   final Map<String, CalibrationBand> calibrationBands;
   final List<SubstanceSummary> summaries;
   final List<EffectSeries> effectSeries;
@@ -231,6 +239,23 @@ PkpdRecomputeResponse runPkpdRecomputePipeline(PkpdRecomputeRequest req) {
     }
   }
 
+  // Build physiologically ratio-clamped [0.25x, 4.0x] calibrated PK outputs for
+  // downstream PD effect curves, receptor tolerance ODE, and DDI clearance tails
+  // while keeping rawResults uncalibrated for PK chart baseline comparison.
+  final pdPkResults = applyCalibrationsToSimulationOutputs(simList, bands);
+  final calibratedGroupIds = <String>{};
+  for (final s in simList) {
+    final band = bands[s.drugName] ?? bands[s.groupId];
+    if (band != null && band.calibrated.length == s.timeH.length) {
+      if (s.groupId.isNotEmpty) {
+        calibratedGroupIds.add(s.groupId.toLowerCase());
+      }
+      if (s.drugName.isNotEmpty) {
+        calibratedGroupIds.add(s.drugName.toLowerCase());
+      }
+    }
+  }
+
   final nowH = req.nowH;
   final summaries = simList.map((r) {
     var peak = 0.0;
@@ -266,6 +291,7 @@ PkpdRecomputeResponse runPkpdRecomputePipeline(PkpdRecomputeRequest req) {
       zhName: r.zhName,
       groupId: r.groupId,
       unit: r.displayUnit.isNotEmpty ? r.displayUnit : 'mg/L',
+      molecularWeight: r.molecularWeight,
       peak: peak,
       peakTimeH: peakTimeH,
       current: current,
@@ -278,14 +304,14 @@ PkpdRecomputeResponse runPkpdRecomputePipeline(PkpdRecomputeRequest req) {
   final rawEffList = simulateEffectSeries(
     req.doses,
     resolveDrug,
-    pkResults: simList,
+    pkResults: pdPkResults,
     weightKg: req.weightKg,
   );
   final toleranceStates = computeToleranceStates(
     doses: req.doses,
     resolveDrug: resolveDrug,
     referenceTimeH: nowH,
-    pkResults: simList,
+    pkResults: pdPkResults,
     effectSeries: rawEffList,
     weightKg: req.weightKg,
   );
@@ -334,6 +360,14 @@ PkpdRecomputeResponse runPkpdRecomputePipeline(PkpdRecomputeRequest req) {
     final curOnset = s.clinicalOnset.isNotEmpty
         ? s.interpolateClinicalOnset(nowH)
         : null;
+    final drugRec = resolveDrug(s.drugId);
+    final resolvedGroup =
+        (drugRec != null ? resolveDrugGroupId(drugRec) : s.drugId)
+            .toLowerCase();
+    final isLabCalibrated =
+        calibratedGroupIds.contains(resolvedGroup) ||
+        calibratedGroupIds.contains(s.drugId.toLowerCase()) ||
+        calibratedGroupIds.contains(s.name.toLowerCase());
 
     return EffectSummary(
       drugId: s.drugId,
@@ -357,6 +391,7 @@ PkpdRecomputeResponse runPkpdRecomputePipeline(PkpdRecomputeRequest req) {
       cautionLevel: s.cautionLevel,
       currentSecondaryOccupancy: curSecOcc,
       currentClinicalOnset: curOnset,
+      isLabCalibrated: isLabCalibrated,
     );
   }).toList();
 
@@ -366,12 +401,15 @@ PkpdRecomputeResponse runPkpdRecomputePipeline(PkpdRecomputeRequest req) {
     config: req.ddiConfig,
     nowH: nowH,
     weightKg: req.weightKg,
+    pkResults: pdPkResults,
   );
 
   return PkpdRecomputeResponse(
     generation: req.generation,
     lastRecomputedGroupCount: lastRecomputedGroupCount,
     rawResults: simList,
+    calibratedPkResults: pdPkResults,
+    calibratedGroupIds: calibratedGroupIds,
     calibrationBands: bands,
     summaries: summaries,
     effectSeries: effList,
