@@ -38,12 +38,33 @@ abstract class _EngineStoreBase extends ChangeNotifier {
   final List<DrugRecord> _presetDrugs = [];
   DdiConfig? _presetDdiConfig;
   final List<InstalledDrugLibrary> _installedLibraries = [];
+  final List<BackupDrugLibraryRef> _pendingLibraryRestores = [];
+  final List<Map<String, dynamic>> _pendingLegacyDoseEvents = [];
   final Map<String, DrugRecord> _userCustomDrugs = {};
   final Set<String> _libraryDrugIds = {};
 
   /// Installed external drug libraries (from GitHub URL, ZIP, or JSON).
   List<InstalledDrugLibrary> get installedLibraries =>
       List<InstalledDrugLibrary>.unmodifiable(_installedLibraries);
+
+  /// Drug libraries referenced by an imported backup that are not yet installed
+  /// on this device (§20.10).
+  List<BackupDrugLibraryRef> get pendingLibraryRestores =>
+      List<BackupDrugLibraryRef>.unmodifiable(_pendingLibraryRestores);
+
+  /// Legacy `ester`-only dose events waiting for a matching drug library to be
+  /// installed before they can be resolved into `DoseRecord`s (§20.10).
+  int get pendingLegacyDoseCount => _pendingLegacyDoseEvents.length;
+
+  /// Whether any backup library restore or legacy dose deferral is pending.
+  bool get hasPendingRecovery =>
+      _pendingLibraryRestores.isNotEmpty || _pendingLegacyDoseEvents.isNotEmpty;
+
+  /// Serializes installed libraries into lightweight `drugLibraries` backup
+  /// references (§20.10).
+  List<Map<String, dynamic>> exportBackupLibraryRefsJson() => [
+    for (final lib in _installedLibraries) lib.toBackupRef().toJson(),
+  ];
 
   /// Whether [drugId] is currently provided by an installed & enabled library.
   bool isDrugFromInstalledLibrary(String drugId) =>
@@ -214,6 +235,8 @@ abstract class _EngineStoreBase extends ChangeNotifier {
     _presetDrugs.clear();
     _presetDdiConfig = null;
     _installedLibraries.clear();
+    _pendingLibraryRestores.clear();
+    _pendingLegacyDoseEvents.clear();
     _userCustomDrugs.clear();
     _libraryDrugIds.clear();
     _ddiConfig = DdiConfig.empty;
@@ -522,22 +545,61 @@ abstract class _EngineStoreBase extends ChangeNotifier {
         );
       }
 
-      // Resolve any deferred ancient ester-only legacy dose events
+      // Load pending backup library restores (if any) from encrypted KV (§20.10)
+      _pendingLibraryRestores.clear();
+      final rawPendingLibs = await db.getKv(
+        ValenceDatabase.kvPendingLibraryRestores,
+      );
+      if (rawPendingLibs != null && rawPendingLibs.isNotEmpty) {
+        try {
+          final decoded = jsonDecode(rawPendingLibs);
+          if (decoded is List) {
+            final installedIds = {for (final l in _installedLibraries) l.id};
+            for (final item in decoded) {
+              final ref = BackupDrugLibraryRef.fromJson(item);
+              if (ref != null && !installedIds.contains(ref.id)) {
+                _pendingLibraryRestores.add(ref);
+              }
+            }
+          }
+        } on Object catch (e) {
+          appLog(
+            'EngineStore.init skipped malformed pending library restores: $e',
+          );
+        }
+      }
+
+      // Resolve any deferred ancient ester-only legacy dose events without
+      // dropping unresolved events while the drug catalog is still empty (§20.10)
+      _pendingLegacyDoseEvents.clear();
       final pendingLegacyDoses = await db.getKv(
         LegacyPrefsMigration.kvPendingLegacyDosesJson,
       );
       if (pendingLegacyDoses != null && pendingLegacyDoses.isNotEmpty) {
-        EnginePersistence.ingestDosesJson(pendingLegacyDoses, _engine);
-        await EnginePersistence.persistSlices(
-          database: db,
-          engine: _engine,
-          plans: _plans,
-          userCustomDrugs: _userCustomDrugs.values,
-          drugLibraries: _installedLibraries,
-          writeQueue: _writeQueue,
-          doses: true,
+        final legacyRes = EnginePersistence.ingestDosesJsonReturningDeferred(
+          pendingLegacyDoses,
+          _engine,
         );
-        await db.deleteKv(LegacyPrefsMigration.kvPendingLegacyDosesJson);
+        if (legacyRes.imported > 0) {
+          await EnginePersistence.persistSlices(
+            database: db,
+            engine: _engine,
+            plans: _plans,
+            userCustomDrugs: _userCustomDrugs.values,
+            drugLibraries: _installedLibraries,
+            writeQueue: _writeQueue,
+            doses: true,
+          );
+        }
+        _pendingLegacyDoseEvents.addAll(legacyRes.deferredEvents);
+        if (_pendingLegacyDoseEvents.isEmpty) {
+          await db.deleteKv(LegacyPrefsMigration.kvPendingLegacyDosesJson);
+        } else {
+          await db.setKv(
+            LegacyPrefsMigration.kvPendingLegacyDosesJson,
+            jsonEncode({'events': _pendingLegacyDoseEvents}),
+          );
+        }
       }
 
       // 5. Load plans from encrypted Drift DB

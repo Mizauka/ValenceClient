@@ -91,6 +91,7 @@ class BackupImportReport {
     this.repairedDrugs = 0,
     this.skippedDrugs = 0,
     this.skippedDoses = 0,
+    this.deferredDoses = 0,
     this.sourceVersion = EnginePersistence.currentBackupVersion,
     this.warnings = const [],
   });
@@ -101,6 +102,7 @@ class BackupImportReport {
   final int repairedDrugs;
   final int skippedDrugs;
   final int skippedDoses;
+  final int deferredDoses;
   final int sourceVersion;
   final List<String> warnings;
 
@@ -108,6 +110,7 @@ class BackupImportReport {
       repairedDrugs > 0 ||
       skippedDrugs > 0 ||
       skippedDoses > 0 ||
+      deferredDoses > 0 ||
       warnings.isNotEmpty;
 }
 
@@ -400,10 +403,16 @@ class EnginePersistence {
     );
   }
 
-  static ({int imported, int skipped, List<String> warnings})
+  static ({
+    int imported,
+    int skipped,
+    List<Map<String, dynamic>> deferredEvents,
+    List<String> warnings,
+  })
   ingestDoseEventsSafely(List<dynamic> events, ValenceEngine engine) {
     var imported = 0;
     var skipped = 0;
+    final deferredEvents = <Map<String, dynamic>>[];
     final warnings = <String>[];
     for (var i = 0; i < events.length; i++) {
       final rawEv = events[i];
@@ -412,30 +421,55 @@ class EnginePersistence {
         warnings.add('Skipped non-object dose event at index $i');
         continue;
       }
+      final evMap = Map<String, dynamic>.from(rawEv);
       try {
-        final dose = parseDoseEvent(Map<String, dynamic>.from(rawEv), engine);
+        final dose = parseDoseEvent(evMap, engine);
         if (dose != null) {
           engine.addDose(dose);
           imported++;
         } else {
-          skipped++;
-          warnings.add('Skipped unresolvable dose event at index $i');
+          final rawExtras = evMap['extras'];
+          final hasExplicitDrugId =
+              rawExtras is Map &&
+              (rawExtras['drug_id']?.toString().trim().isNotEmpty ?? false);
+          final ester = evMap['ester']?.toString().trim() ?? '';
+          if (!hasExplicitDrugId && ester.isNotEmpty) {
+            deferredEvents.add(evMap);
+            warnings.add(
+              'Deferred legacy dose event at index $i (ester "$ester") until a matching drug library is installed',
+            );
+          } else {
+            skipped++;
+            warnings.add('Skipped unresolvable dose event at index $i');
+          }
         }
       } on Object catch (e) {
         skipped++;
         warnings.add('Skipped corrupted dose event at index $i: $e');
       }
     }
-    return (imported: imported, skipped: skipped, warnings: warnings);
+    return (
+      imported: imported,
+      skipped: skipped,
+      deferredEvents: deferredEvents,
+      warnings: warnings,
+    );
   }
 
   static int ingestDoseEventsList(List<dynamic> events, ValenceEngine engine) =>
       ingestDoseEventsSafely(events, engine).imported;
 
-  static void ingestDosesJson(String raw, ValenceEngine engine) {
+  static ({int imported, List<Map<String, dynamic>> deferredEvents})
+  ingestDosesJsonReturningDeferred(String raw, ValenceEngine engine) {
     try {
       final decoded = jsonDecode(raw);
-      if (decoded is! Map) return;
+      if (decoded is List) {
+        final res = ingestDoseEventsSafely(decoded, engine);
+        return (imported: res.imported, deferredEvents: res.deferredEvents);
+      }
+      if (decoded is! Map) {
+        return (imported: 0, deferredEvents: const []);
+      }
       final data = Map<String, dynamic>.from(decoded);
       final w = (data['weight'] as num?)?.toDouble();
       if (w != null && w > 0) {
@@ -443,11 +477,17 @@ class EnginePersistence {
       }
       final events = data['events'];
       if (events is List) {
-        ingestDoseEventsList(events, engine);
+        final res = ingestDoseEventsSafely(events, engine);
+        return (imported: res.imported, deferredEvents: res.deferredEvents);
       }
     } on Object catch (e) {
       appLog('EnginePersistence.ingestDosesJson failed: $e');
     }
+    return (imported: 0, deferredEvents: const []);
+  }
+
+  static void ingestDosesJson(String raw, ValenceEngine engine) {
+    ingestDosesJsonReturningDeferred(raw, engine);
   }
 
   static Map<String, dynamic> buildExportPayload({
