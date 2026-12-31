@@ -128,6 +128,8 @@ class InsightsToolsMessages {
     required this.ssIntervalLabel,
     required this.ssHalfLifeLabel,
     required this.ssBioavailLabel,
+    required this.ssAbsorptionRateLabel,
+    required this.ssAbsorptionRatePlaceholder,
     required this.ssAccumulationFactor,
     required this.ssPeakTroughRatio,
     required this.ssTimeTo90,
@@ -135,6 +137,7 @@ class InsightsToolsMessages {
     required this.ssPeakBodyAmount,
     required this.ssTroughBodyAmount,
     required this.ssAvgBodyAmount,
+    required this.ssTmaxSteady,
     required this.ssLoadingRef,
     required this.injEsterLabel,
     required this.injDoseLabel,
@@ -317,6 +320,8 @@ class InsightsToolsMessages {
   final String ssIntervalLabel;
   final String ssHalfLifeLabel;
   final String ssBioavailLabel;
+  final String ssAbsorptionRateLabel;
+  final String ssAbsorptionRatePlaceholder;
   final String ssAccumulationFactor;
   final String ssPeakTroughRatio;
   final String ssTimeTo90;
@@ -324,6 +329,7 @@ class InsightsToolsMessages {
   final String ssPeakBodyAmount;
   final String ssTroughBodyAmount;
   final String ssAvgBodyAmount;
+  final String ssTmaxSteady;
   final String ssLoadingRef;
 
   final String injEsterLabel;
@@ -514,6 +520,8 @@ final Map<VlLocale, InsightsToolsMessages> kInsightsToolsMessages = {
     ssIntervalLabel: '给药间隔 τ (小时)',
     ssHalfLifeLabel: '半衰期 t½ (小时)',
     ssBioavailLabel: '生物利用度 F (%)',
+    ssAbsorptionRateLabel: '吸收速率常数 ka (h⁻¹，选填)',
+    ssAbsorptionRatePlaceholder: '留空按静推瞬时吸收；口服常填 0.5–2.0',
     ssAccumulationFactor: '蓄积指数 R',
     ssPeakTroughRatio: '峰谷比',
     ssTimeTo90: '90% 稳态',
@@ -521,6 +529,7 @@ final Map<VlLocale, InsightsToolsMessages> kInsightsToolsMessages = {
     ssPeakBodyAmount: '稳态峰值体内量',
     ssTroughBodyAmount: '稳态谷值体内量',
     ssAvgBodyAmount: '稳态平均体内量',
+    ssTmaxSteady: '稳态达峰时间 Tmax',
     ssLoadingRef: '理论负荷剂量参考',
     injEsterLabel: '注射用酯类',
     injDoseLabel: '单次注射剂量 (mg)',
@@ -705,6 +714,8 @@ final Map<VlLocale, InsightsToolsMessages> kInsightsToolsMessages = {
     ssIntervalLabel: '給藥間隔 τ (小時)',
     ssHalfLifeLabel: '半衰期 t½ (小時)',
     ssBioavailLabel: '生體可用率 F (%)',
+    ssAbsorptionRateLabel: '吸收速率常數 ka (h⁻¹，選填)',
+    ssAbsorptionRatePlaceholder: '留空按靜推瞬時吸收；口服常填 0.5–2.0',
     ssAccumulationFactor: '蓄積指數 R',
     ssPeakTroughRatio: '峰谷比',
     ssTimeTo90: '90% 穩態',
@@ -712,6 +723,7 @@ final Map<VlLocale, InsightsToolsMessages> kInsightsToolsMessages = {
     ssPeakBodyAmount: '穩態峰值體內量',
     ssTroughBodyAmount: '穩態谷值體內量',
     ssAvgBodyAmount: '穩態平均體內量',
+    ssTmaxSteady: '穩態達峰時間 Tmax',
     ssLoadingRef: '理論負荷劑量參考',
     injEsterLabel: '注射用酯類',
     injDoseLabel: '單次注射劑量 (mg)',
@@ -902,6 +914,8 @@ final Map<VlLocale, InsightsToolsMessages> kInsightsToolsMessages = {
     ssIntervalLabel: 'Interval τ (hours)',
     ssHalfLifeLabel: 'Half-Life t½ (hours)',
     ssBioavailLabel: 'Bioavailability F (%)',
+    ssAbsorptionRateLabel: 'Absorption Rate ka (h⁻¹, optional)',
+    ssAbsorptionRatePlaceholder: 'Blank = IV bolus; typical oral IR 0.5–2.0',
     ssAccumulationFactor: 'Accumulation R',
     ssPeakTroughRatio: 'Peak / Trough',
     ssTimeTo90: '90% Steady State',
@@ -909,6 +923,7 @@ final Map<VlLocale, InsightsToolsMessages> kInsightsToolsMessages = {
     ssPeakBodyAmount: 'Steady-State Peak Load',
     ssTroughBodyAmount: 'Steady-State Trough Load',
     ssAvgBodyAmount: 'Steady-State Mean Load',
+    ssTmaxSteady: 'Steady-State Time to Peak',
     ssLoadingRef: 'Theoretical Loading Ref',
     injEsterLabel: 'Injectable Ester',
     injDoseLabel: 'Injection Dose (mg)',
@@ -1095,6 +1110,8 @@ final Map<VlLocale, InsightsToolsMessages> kInsightsToolsMessages = {
     ssIntervalLabel: '投与間隔 τ (時間)',
     ssHalfLifeLabel: '半減期 t½ (時間)',
     ssBioavailLabel: '生物学的利用率 F (%)',
+    ssAbsorptionRateLabel: '吸収速度定数 ka (h⁻¹・任意)',
+    ssAbsorptionRatePlaceholder: '空欄＝静注モデル／通常経口 0.5–2.0',
     ssAccumulationFactor: '蓄積係数 R',
     ssPeakTroughRatio: 'ピーク/トラフ比',
     ssTimeTo90: '90% 定常',
@@ -1102,6 +1119,7 @@ final Map<VlLocale, InsightsToolsMessages> kInsightsToolsMessages = {
     ssPeakBodyAmount: '定常ピーク体内量',
     ssTroughBodyAmount: '定常トラフ体内量',
     ssAvgBodyAmount: '定常平均体内量',
+    ssTmaxSteady: '定常ピーク到達時間 Tmax',
     ssLoadingRef: '理論初回負荷量参考',
     injEsterLabel: '注射用エステル',
     injDoseLabel: '1回注射量 (mg)',
