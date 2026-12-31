@@ -6,7 +6,8 @@ import '../../i18n/i18n.dart';
 import '../../state/app_scope.dart';
 
 /// Body-composition & physiological parameter editor for PK/PD scaling
-/// (weight, height/BMI, body fat %, and optional albumin / baseline SHBG).
+/// (weight, height/BMI, body fat %, exact or developmental-stage age, and
+/// optional albumin / baseline SHBG).
 class PhysiologySettingsSection extends StatefulWidget {
   const PhysiologySettingsSection({super.key, required this.ctrl});
 
@@ -17,12 +18,18 @@ class PhysiologySettingsSection extends StatefulWidget {
       _PhysiologySettingsSectionState();
 }
 
+enum _AgeInputMode { unset, exact, bracket }
+
 class _PhysiologySettingsSectionState extends State<PhysiologySettingsSection> {
   late final TextEditingController _weightCtrl;
   late final TextEditingController _heightCtrl;
   late final TextEditingController _bodyFatCtrl;
+  late final TextEditingController _ageCtrl;
   late final TextEditingController _albuminCtrl;
   late final TextEditingController _baselineShbgCtrl;
+
+  _AgeInputMode _ageMode = _AgeInputMode.unset;
+  AgeBracket _selectedAgeBracket = AgeBracket.primeAdult;
 
   UserPhysiology? _lastSynced;
 
@@ -32,6 +39,7 @@ class _PhysiologySettingsSectionState extends State<PhysiologySettingsSection> {
     _weightCtrl = TextEditingController();
     _heightCtrl = TextEditingController();
     _bodyFatCtrl = TextEditingController();
+    _ageCtrl = TextEditingController();
     _albuminCtrl = TextEditingController();
     _baselineShbgCtrl = TextEditingController();
     _syncFromEngine(widget.ctrl.engine.physiology);
@@ -42,23 +50,38 @@ class _PhysiologySettingsSectionState extends State<PhysiologySettingsSection> {
     _weightCtrl.dispose();
     _heightCtrl.dispose();
     _bodyFatCtrl.dispose();
+    _ageCtrl.dispose();
     _albuminCtrl.dispose();
     _baselineShbgCtrl.dispose();
     super.dispose();
   }
 
-  String _fmtNum(double v) =>
-      v == v.roundToDouble() ? '${v.round()}' : double.parse(v.toStringAsFixed(2)).toString();
+  String _fmtNum(double v) => v == v.roundToDouble()
+      ? '${v.round()}'
+      : double.parse(v.toStringAsFixed(2)).toString();
 
   void _syncFromEngine(UserPhysiology phys) {
     if (_lastSynced == phys) return;
     _lastSynced = phys;
     _weightCtrl.text = _fmtNum(phys.safeWeightKg);
-    _heightCtrl.text =
-        phys.validHeightCm != null ? _fmtNum(phys.validHeightCm!) : '';
+    _heightCtrl.text = phys.validHeightCm != null
+        ? _fmtNum(phys.validHeightCm!)
+        : '';
     _bodyFatCtrl.text = phys.validBodyFatPercent != null
         ? _fmtNum(phys.validBodyFatPercent!)
         : '';
+    if (phys.validAgeYears != null) {
+      _ageMode = _AgeInputMode.exact;
+      _ageCtrl.text = _fmtNum(phys.validAgeYears!);
+      _selectedAgeBracket = phys.effectiveAgeBracket ?? AgeBracket.primeAdult;
+    } else if (phys.ageBracket != null) {
+      _ageMode = _AgeInputMode.bracket;
+      _ageCtrl.clear();
+      _selectedAgeBracket = phys.ageBracket!;
+    } else {
+      _ageMode = _AgeInputMode.unset;
+      _ageCtrl.clear();
+    }
     _albuminCtrl.text = (phys.validAlbuminGL - kDefaultAlbuminGL).abs() > 1e-6
         ? _fmtNum(phys.validAlbuminGL)
         : '';
@@ -67,12 +90,39 @@ class _PhysiologySettingsSectionState extends State<PhysiologySettingsSection> {
         : '';
   }
 
+  void _onAgeModeChanged(_AgeInputMode nextMode) {
+    if (nextMode == _ageMode) return;
+    setState(() {
+      if (nextMode == _AgeInputMode.bracket) {
+        final parsed = double.tryParse(_ageCtrl.text.trim());
+        final matched = AgeBracket.fromAgeYears(parsed);
+        if (matched != null) {
+          _selectedAgeBracket = matched;
+        }
+      }
+      _ageMode = nextMode;
+    });
+  }
+
   UserPhysiology _buildDraftPreview(UserPhysiology current) {
     final w = double.tryParse(_weightCtrl.text.trim());
     final h = double.tryParse(_heightCtrl.text.trim());
     final bf = double.tryParse(_bodyFatCtrl.text.trim());
+    final ageParsed = double.tryParse(_ageCtrl.text.trim());
     final alb = double.tryParse(_albuminCtrl.text.trim());
     final shbg = double.tryParse(_baselineShbgCtrl.text.trim());
+
+    final double? previewAgeYears =
+        _ageMode == _AgeInputMode.exact &&
+            ageParsed != null &&
+            ageParsed.isFinite &&
+            ageParsed >= 10 &&
+            ageParsed <= 120
+        ? ageParsed
+        : null;
+    final AgeBracket? previewAgeBracket = _ageMode == _AgeInputMode.bracket
+        ? _selectedAgeBracket
+        : null;
 
     return current.copyWith(
       weightKg: (w != null && w.isFinite && w >= 10 && w <= 400)
@@ -82,6 +132,8 @@ class _PhysiologySettingsSectionState extends State<PhysiologySettingsSection> {
       bodyFatPercent: (bf != null && bf.isFinite && bf >= 3 && bf <= 70)
           ? bf
           : null,
+      ageYears: previewAgeYears,
+      ageBracket: previewAgeBracket,
       albuminGL: (alb != null && alb.isFinite && alb >= 15 && alb <= 65)
           ? alb
           : kDefaultAlbuminGL,
@@ -125,6 +177,24 @@ class _PhysiologySettingsSectionState extends State<PhysiologySettingsSection> {
       bodyFatPct = bf;
     }
 
+    double? ageYears;
+    AgeBracket? ageBracket;
+    if (_ageMode == _AgeInputMode.exact) {
+      final ageText = _ageCtrl.text.trim();
+      if (ageText.isNotEmpty) {
+        final age = double.tryParse(ageText);
+        if (age == null || !age.isFinite || age < 10 || age > 120) {
+          ctrl.toast.show(pMsg.invalidAgeToast, tone: VlToastTone.error);
+          return;
+        }
+        ageYears = age;
+      } else {
+        setState(() => _ageMode = _AgeInputMode.unset);
+      }
+    } else if (_ageMode == _AgeInputMode.bracket) {
+      ageBracket = _selectedAgeBracket;
+    }
+
     final albText = _albuminCtrl.text.trim();
     var albuminGL = kDefaultAlbuminGL;
     if (albText.isNotEmpty) {
@@ -154,6 +224,8 @@ class _PhysiologySettingsSectionState extends State<PhysiologySettingsSection> {
       weightKg: w,
       heightCm: heightCm,
       bodyFatPercent: bodyFatPct,
+      ageYears: ageYears,
+      ageBracket: ageBracket,
       albuminGL: albuminGL,
       baselineShbgNmolL: baselineShbg,
     );
@@ -174,13 +246,17 @@ class _PhysiologySettingsSectionState extends State<PhysiologySettingsSection> {
       weightKg: safeW,
       heightCm: null,
       bodyFatPercent: null,
+      ageYears: null,
+      ageBracket: null,
       albuminGL: kDefaultAlbuminGL,
       baselineShbgNmolL: null,
     );
     _heightCtrl.clear();
     _bodyFatCtrl.clear();
+    _ageCtrl.clear();
     _albuminCtrl.clear();
     _baselineShbgCtrl.clear();
+    setState(() => _ageMode = _AgeInputMode.unset);
     _lastSynced = next;
     await ctrl.engine.setPhysiology(next);
     ctrl.toast.show(pMsg.savedToast, tone: VlToastTone.info);
@@ -198,12 +274,22 @@ class _PhysiologySettingsSectionState extends State<PhysiologySettingsSection> {
     final hasAnyOptional =
         preview.validHeightCm != null ||
         preview.validBodyFatPercent != null ||
+        preview.hasAge ||
+        _ageMode != _AgeInputMode.unset ||
         (preview.validAlbuminGL - kDefaultAlbuminGL).abs() > 1e-6 ||
         preview.validBaselineShbgNmolL != null ||
         _heightCtrl.text.trim().isNotEmpty ||
         _bodyFatCtrl.text.trim().isNotEmpty ||
+        _ageCtrl.text.trim().isNotEmpty ||
         _albuminCtrl.text.trim().isNotEmpty ||
         _baselineShbgCtrl.text.trim().isNotEmpty;
+
+    final renalFactor = preview.ageRenalClearanceFactor();
+    final hepaticFactor = preview.ageHepaticClearanceFactor();
+    final showAgeClearanceChip =
+        preview.hasAge &&
+        ((renalFactor - 1.0).abs() >= 0.03 ||
+            (hepaticFactor - 1.0).abs() >= 0.03);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -257,8 +343,77 @@ class _PhysiologySettingsSectionState extends State<PhysiologySettingsSection> {
             ),
           ],
         ),
+        const SizedBox(height: 10),
+        Padding(
+          padding: const EdgeInsets.only(bottom: 4),
+          child: Text(
+            pMsg.ageLabel,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              color: t.textSecondary,
+              fontSize: scale.fontXs,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+        VlSegmentedControl<_AgeInputMode>(
+          key: const ValueKey('settings-age-mode-toggle'),
+          value: _ageMode,
+          variant: VlSegmentVariant.morphGrid,
+          columns: 3,
+          options: [
+            VlSegmentOption(
+              value: _AgeInputMode.unset,
+              label: pMsg.ageModeUnset,
+            ),
+            VlSegmentOption(
+              value: _AgeInputMode.exact,
+              label: pMsg.ageModeExact,
+            ),
+            VlSegmentOption(
+              value: _AgeInputMode.bracket,
+              label: pMsg.ageModeBracket,
+            ),
+          ],
+          onChanged: _onAgeModeChanged,
+        ),
+        if (_ageMode == _AgeInputMode.exact) ...[
+          const SizedBox(height: 6),
+          VlInput(
+            key: const ValueKey('settings-age-exact-input'),
+            controller: _ageCtrl,
+            placeholder: pMsg.ageExactPlaceholder,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            onChanged: (_) => setState(() {}),
+            onSubmitted: (_) => _save(),
+          ),
+        ] else if (_ageMode == _AgeInputMode.bracket) ...[
+          const SizedBox(height: 6),
+          VlSelect<AgeBracket>(
+            key: const ValueKey('settings-age-bracket-select'),
+            value: _selectedAgeBracket,
+            options: [
+              for (final b in AgeBracket.values)
+                VlSelectOption(value: b, label: pMsg.ageBracketLabel(b)),
+            ],
+            onChanged: (next) => setState(() => _selectedAgeBracket = next),
+          ),
+        ],
+        if (preview.effectiveAgeBracket != null) ...[
+          const SizedBox(height: 4),
+          Text(
+            pMsg.ageBracketPhysiologyNote(preview.effectiveAgeBracket!),
+            key: const ValueKey('settings-age-stage-note'),
+            style: TextStyle(
+              color: t.textMuted,
+              fontSize: scale.fontXs,
+              height: 1.4,
+            ),
+          ),
+        ],
         const SizedBox(height: 8),
-        if (preview.hasBodyComposition)
+        if (preview.hasBodyComposition || preview.hasAge)
           Wrap(
             spacing: 6,
             runSpacing: 6,
@@ -296,6 +451,35 @@ class _PhysiologySettingsSectionState extends State<PhysiologySettingsSection> {
               if (preview.bsaM2 != null)
                 VlPillBadge(
                   label: pMsg.bsaChip(preview.bsaM2!),
+                  backgroundColor: t.bgChip,
+                  textColor: t.textSecondary,
+                  fontSize: scale.fontXs,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 3,
+                  ),
+                ),
+              if (preview.effectiveAgeYears != null &&
+                  preview.effectiveAgeBracket != null)
+                VlPillBadge(
+                  key: const ValueKey('settings-age-stage-badge'),
+                  label: pMsg.ageChip(
+                    preview.effectiveAgeYears!,
+                    preview.effectiveAgeBracket!,
+                    fromBracket: preview.isAgeFromBracket,
+                  ),
+                  backgroundColor: t.secondary.base.withValues(alpha: 0.14),
+                  textColor: t.secondary.base,
+                  fontSize: scale.fontXs,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 3,
+                  ),
+                ),
+              if (showAgeClearanceChip)
+                VlPillBadge(
+                  key: const ValueKey('settings-age-clearance-badge'),
+                  label: pMsg.ageClearanceChip(renalFactor, hepaticFactor),
                   backgroundColor: t.bgChip,
                   textColor: t.textSecondary,
                   fontSize: scale.fontXs,

@@ -171,6 +171,18 @@ class E2ShbgPredictionCard extends StatelessWidget {
                     vertical: 2,
                   ),
                 ),
+              if ((prediction.ageShbgFactor - 1.0).abs() >= 0.03)
+                VlPillBadge(
+                  key: const ValueKey('e2-shbg-age-factor-badge'),
+                  label: messages.ageAdjustedShbgTag(prediction.ageShbgFactor),
+                  backgroundColor: t.bgChip,
+                  textColor: t.textSecondary,
+                  fontSize: scale.fontXs,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 7,
+                    vertical: 2,
+                  ),
+                ),
             ],
           ),
           const SizedBox(height: 6),
