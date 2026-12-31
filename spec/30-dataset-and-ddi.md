@@ -77,3 +77,48 @@
 | `reviewed_at` | string | 最近复核日期 |
 
 缺少 `sources` 或 `reviewed_at` 的规则不允许进数据集。
+
+## §30.9 标准药物库包规范（`valence_library.json`）
+
+自 §10.9 起，客户端安装后默认不加载任何内置药物，所有外部药物库通过统一的清单文件 `valence_library.json`（位于仓库根目录或 ZIP 根目录 / 单层包裹目录内）描述：
+
+```json
+{
+  "schema_version": 1,
+  "id": "valence-official-core",
+  "name": "Valence Standard Drug Library",
+  "version": "0.3.0",
+  "description": "Curated HRT, OTC, general prescription, psychiatric & scheduled reference library (no RCs).",
+  "author": "Mizauka",
+  "homepage": "https://github.com/Mizauka/ValenceDrugDataList",
+  "license": "CC-BY-SA-4.0",
+  "datasets": [
+    {
+      "id": "hrt",
+      "name": "HRT / Endocrine",
+      "path": "assets/data/hrtDrugs.json",
+      "kind": "hrt",
+      "default_enabled": true
+    }
+  ],
+  "ddi": [
+    "assets/data/ddi/base.json",
+    "assets/data/ddi/journal.json"
+  ],
+  "inserts": [
+    "assets/data/inserts/hrt.json"
+  ]
+}
+```
+
+解析与导入规则：
+- `schema_version`：当前支持 `1`，高于支持上限抛 `FormatException` 拒绝导入。
+- `datasets[]`：每项指定 `id`、`name`、`path`（相对清单路径）、可选 `kind`（`hrt` / `general_otc` / `general_prescription` / `journal_common` / `journal_prescription` / `journal_class2` / `journal_class1` / `custom`）、可选 `journal_group` 与 `default_enabled`；药物条目走 `DrugRecord.fromRawJson`。
+- `ddi[]`：可选 DDI JSON 相对路径列表，多库导入时按 `classes` 与 `(a, b)` 规则合并去重。
+- `inserts[]`：可选说明书分片相对路径列表（`{ "<drug_id>": { ... } }`），导入后由 `PackageInsertRepository` 按 `drug_id` 索引。
+- **来源解析**：
+  - GitHub 仓库链接（`https://github.com/<owner>/<repo>`、`https://github.com/<owner>/<repo>/tree/<ref>`、`owner/repo`）：优先通过 `https://raw.githubusercontent.com/<owner>/<repo>/<ref>/valence_library.json` 拉取清单及引用文件（兼容原生与 Flutter Web CORS），未指定分支时依次尝试 `main`、`master`；
+  - 直链清单 JSON URL（以 `.json` 结尾）：拉取清单并按同目录相对路径拉取引用文件，若目标本身为药物数组 JSON 则封装为单数据集库；
+  - 直链 `.zip` URL 或本地 `.zip` 文件：解压后定位 `valence_library.json`（兼容 GitHub Download ZIP 的单层顶层目录）；若 ZIP 内无清单则自动扫描包内 `.json` 药物数组文件打包为药物库；
+  - 本地 `.json` 文件：继续兼容旧版扁平 JSON 药物数组，自动封装为单个药物库。
+- **ID 冲突策略**：同库 `id` 重复导入视为覆盖更新；跨库重复 `drug_id` 按启用库列表顺序后载入覆盖或保留原始 `drug_id`（以便与已记录剂量和 DDI 匹配），用户手建单药（`DrugSource.custom`）始终独立保存。
