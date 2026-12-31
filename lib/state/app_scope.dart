@@ -532,6 +532,9 @@ class ValenceAppController {
 
   Map<String, dynamic>? _buildExtraBackupSections() {
     final extra = <String, dynamic>{};
+    if (engine.installedLibraries.isNotEmpty) {
+      extra['drugLibraries'] = engine.exportBackupLibraryRefsJson();
+    }
     if (feelings.entries.isNotEmpty) extra['feelings'] = feelings.exportJsonList();
     if (inventory.items.isNotEmpty) {
       extra['inventory'] = inventory.exportJsonList();
@@ -540,7 +543,8 @@ class ValenceAppController {
   }
 
   /// Exports a v2-compatible backup envelope bundling core medication data and
-  /// modular feature slices (such as `feelings`, `inventory`) without breaking v2 schema.
+  /// modular feature slices (such as `drugLibraries`, `feelings`, `inventory`)
+  /// without breaking v2 schema (§20.3, §20.10).
   String exportFullBackupJson() => engine.exportAllDataJson(
     extraSections: _buildExtraBackupSections(),
   );
@@ -552,7 +556,8 @@ class ValenceAppController {
   );
 
   /// Imports a full backup envelope, validating `meta.version` and migrating
-  /// core data before merging any modular slices such as `feelings` & `inventory`.
+  /// core data before merging any modular slices such as `drugLibraries`,
+  /// `feelings`, and `inventory`.
   Future<BackupImportReport> importFullBackupJson(String jsonStr) async {
     final decoded = await decodeJsonOffMain(jsonStr);
     if (decoded is! Map) {
@@ -562,6 +567,10 @@ class ValenceAppController {
     final report = await engine.importDecodedBackupMap(map);
     try {
       final external = EnginePersistence.extractExternalBackupSections(map);
+      final rawLibraries = external['drugLibraries'];
+      if (rawLibraries is List) {
+        await engine.importBackupLibraryRefs(rawLibraries);
+      }
       final rawFeelings = external['feelings'];
       if (rawFeelings is List) {
         await feelings.importJsonList(rawFeelings);

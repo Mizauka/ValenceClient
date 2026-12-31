@@ -106,11 +106,18 @@ void main() {
 
       final oxy = kOpioidMmeEntries.firstWhere((e) => e.id == 'oxycodone');
       expect(computeOpioidDailyMme(oxy, 20), closeTo(30.0, 1e-6));
+      final hydromorphone = kOpioidMmeEntries.firstWhere(
+        (e) => e.id == 'hydromorphone',
+      );
+      expect(computeOpioidDailyMme(hydromorphone, 10), closeTo(50.0, 1e-6));
+      final tramadol = kOpioidMmeEntries.firstWhere((e) => e.id == 'tramadol');
+      expect(computeOpioidDailyMme(tramadol, 100), closeTo(20.0, 1e-6));
       final methadone = kOpioidMmeEntries.firstWhere(
         (e) => e.id == 'methadone',
       );
-      expect(computeOpioidDailyMme(methadone, 15), closeTo(60.0, 1e-6));
-      expect(computeOpioidDailyMme(methadone, 30), closeTo(240.0, 1e-6));
+      expect(methadone.hasNonlinearCaution, isTrue);
+      expect(computeOpioidDailyMme(methadone, 15), closeTo(70.5, 1e-6));
+      expect(computeOpioidDailyMme(methadone, 30), closeTo(141.0, 1e-6));
       final fent = kOpioidMmeEntries.firstWhere(
         (e) => e.id == 'fentanyl_patch',
       );
@@ -583,6 +590,55 @@ void main() {
         );
         expect(md, contains('The Valence Project'));
         expect(t.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'OpioidMmeToolView renders CDC 2022 methadone 4.7 factor and nonlinear caution banner',
+      (t) async {
+        t.view.devicePixelRatio = 1.0;
+        t.view.physicalSize = const Size(390, 844);
+        addTearDown(t.view.reset);
+
+        final c = await t.runAsync(
+          () => _bootController(
+            includeJournal: false,
+            prefsValues: {
+              'valence-app-preferences-v1': jsonEncode({
+                'disclaimerAccepted': true,
+                'onboardingCompletedVersion': 1,
+              }),
+            },
+          ),
+        );
+        addTearDown(c!.dispose);
+
+        await t.pumpWidget(ValenceRootApp(controller: c));
+        await t.pump(const Duration(milliseconds: 300));
+
+        c.workbench.openToolOpioidMme(VlLocale.zhCN);
+        await t.pump(const Duration(milliseconds: 400));
+
+        // Default selection is oxycodone (20 mg -> 30 MME): methadone banner hidden
+        expect(
+          find.byKey(const ValueKey('tool-mme-methadone-caution')),
+          findsNothing,
+        );
+        expect(find.text('30 MME / day'), findsOneWidget);
+
+        // Switch selection to methadone -> CDC 2022 factor 4.7 (20 mg -> 94 MME) & caution shown
+        final select = t.widget<VlSelect<String>>(
+          find.byKey(const ValueKey('tool-mme-select')),
+        );
+        select.onChanged('methadone');
+        await t.pump(const Duration(milliseconds: 200));
+
+        expect(
+          find.byKey(const ValueKey('tool-mme-methadone-caution')),
+          findsOneWidget,
+        );
+        expect(find.text('94 MME / day'), findsOneWidget);
+        expect(find.text('×4.7*'), findsOneWidget);
       },
     );
   });

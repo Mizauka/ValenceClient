@@ -52,5 +52,10 @@ app.*.map.json
 .vscode/
 
 
+# Local Android release signing secrets
+android/key.properties
+*.jks
+*.keystore
+
 dist/
 

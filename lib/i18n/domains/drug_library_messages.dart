@@ -35,6 +35,14 @@ class DrugLibraryMessages {
     required this.createCustomDrugBtn,
     required this.onboardingLibrariesIntro,
     required this.onboardingSkipHint,
+    required this.pendingRestoreTitle,
+    required this.pendingRestoreDesc,
+    required this.restoreNowBtn,
+    required this.restoringBtn,
+    required this.dismissBtn,
+    required this.pendingLocalImportHint,
+    required this.pendingDeferredDosesNotice,
+    required this.restoreSuccessToast,
   });
 
   final String localeKey;
@@ -69,6 +77,14 @@ class DrugLibraryMessages {
   final String createCustomDrugBtn;
   final String onboardingLibrariesIntro;
   final String onboardingSkipHint;
+  final String pendingRestoreTitle;
+  final String pendingRestoreDesc;
+  final String restoreNowBtn;
+  final String restoringBtn;
+  final String dismissBtn;
+  final String pendingLocalImportHint;
+  final String Function(int count) pendingDeferredDosesNotice;
+  final String Function(String name, int count) restoreSuccessToast;
 }
 
 final Map<VlLocale, DrugLibraryMessages> kDrugLibraryMessages = {
@@ -110,6 +126,15 @@ final Map<VlLocale, DrugLibraryMessages> kDrugLibraryMessages = {
     onboardingLibrariesIntro:
         'Valence 默认为空药库。你现在可以填入标准药物库仓库链接（或选择本地 ZIP / JSON）进行导入，也可以直接跳过，稍后在设置中随时添加。',
     onboardingSkipHint: '不导入药物库也可以直接完成引导，随时在「设置」或「药物库」中添加。',
+    pendingRestoreTitle: '备份待恢复药物库',
+    pendingRestoreDesc: '导入的备份引用了以下尚未安装的药物库，可一键重新拉取或按提示手动导入：',
+    restoreNowBtn: '一键恢复',
+    restoringBtn: '恢复中…',
+    dismissBtn: '忽略',
+    pendingLocalImportHint: '来自本地文件，请使用上方「选择 ZIP / JSON」重新导入',
+    pendingDeferredDosesNotice: (count) =>
+        '另有 $count 条旧版用药记录等待匹配药物库，安装对应库后将自动恢复并重算曲线。',
+    restoreSuccessToast: (name, count) => '已恢复药物库「$name」（共 $count 种药物）',
   ),
   VlLocale.zhTW: DrugLibraryMessages(
     localeKey: 'zh_tw',
@@ -149,6 +174,15 @@ final Map<VlLocale, DrugLibraryMessages> kDrugLibraryMessages = {
     onboardingLibrariesIntro:
         'Valence 預設為空藥庫。你現在可以填入標準藥物庫儲存庫連結（或選擇本機 ZIP / JSON）進行匯入，也可以直接略過，稍後在設定中隨時新增。',
     onboardingSkipHint: '不匯入藥物庫也可以直接完成引導，隨時在「設定」或「藥物庫」中新增。',
+    pendingRestoreTitle: '備份待恢復藥物庫',
+    pendingRestoreDesc: '匯入的備份引用了以下尚未安裝的藥物庫，可一鍵重新拉取或依提示手動匯入：',
+    restoreNowBtn: '一鍵恢復',
+    restoringBtn: '恢復中…',
+    dismissBtn: '略過',
+    pendingLocalImportHint: '來自本機檔案，請使用上方「選擇 ZIP / JSON」重新匯入',
+    pendingDeferredDosesNotice: (count) =>
+        '另有 $count 條舊版用藥記錄等待配對藥物庫，安裝對應庫後將自動恢復並重算曲線。',
+    restoreSuccessToast: (name, count) => '已恢復藥物庫「$name」（共 $count 種藥物）',
   ),
   VlLocale.en: DrugLibraryMessages(
     localeKey: 'en',
@@ -192,6 +226,18 @@ final Map<VlLocale, DrugLibraryMessages> kDrugLibraryMessages = {
         'Valence starts with an empty drug catalog. You can install a standardized drug library now via repository URL or local ZIP/JSON, or skip and configure it later in Settings.',
     onboardingSkipHint:
         'You can finish setup with an empty catalog and add libraries or custom drugs anytime.',
+    pendingRestoreTitle: 'Libraries from Backup',
+    pendingRestoreDesc:
+        'Your imported backup references libraries not yet installed here. Restore from URL or re-import locally:',
+    restoreNowBtn: 'Restore',
+    restoringBtn: 'Restoring…',
+    dismissBtn: 'Dismiss',
+    pendingLocalImportHint:
+        'Imported from a local file — use "Choose ZIP / JSON" above to re-import',
+    pendingDeferredDosesNotice: (count) =>
+        '$count legacy dose record(s) are queued for a matching drug library and will auto-restore once installed.',
+    restoreSuccessToast: (name, count) =>
+        'Restored library "$name" ($count drugs)',
   ),
   VlLocale.ja: DrugLibraryMessages(
     localeKey: 'ja',
@@ -232,6 +278,18 @@ final Map<VlLocale, DrugLibraryMessages> kDrugLibraryMessages = {
     onboardingLibrariesIntro:
         'Valence は初期状態で空の薬物カタログです。今すぐリポジトリ URL またはローカル ZIP / JSON から薬物ライブラリを取り込むか、スキップして後で設定から追加できます。',
     onboardingSkipHint: 'ライブラリを追加せずに完了し、後から「設定」や「薬物庫」でいつでも追加できます。',
+    pendingRestoreTitle: 'バックアップから復元待ちのライブラリ',
+    pendingRestoreDesc:
+        'インポートしたバックアップに未インストールの薬物ライブラリが含まれています。URL から復元するかローカルから再インポートしてください：',
+    restoreNowBtn: '復元',
+    restoringBtn: '復元中…',
+    dismissBtn: '閉じる',
+    pendingLocalImportHint:
+        'ローカルファイル由来です。上の「ZIP / JSON を選択」から再インポートしてください',
+    pendingDeferredDosesNotice: (count) =>
+        '旧形式の服用記録 $count 件が薬物ライブラリ待ちです。対応ライブラリを追加すると自動復元されます。',
+    restoreSuccessToast: (name, count) =>
+        'ライブラリ「$name」を復元しました（$count 種の薬物）',
   ),
 };
 

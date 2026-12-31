@@ -44,7 +44,12 @@ class ClinicalUiMessages {
   final String ddiSourcesLabel;
   final String Function(int foundVersion, int maxSupportedVersion)
   unsupportedBackupVersionError;
-  final String Function(int repairedDrugs, int skippedDrugs, int skippedDoses)
+  final String Function(
+    int repairedDrugs,
+    int skippedDrugs,
+    int skippedDoses, {
+    int deferredDoses,
+  })
   importDiagnosticsSuffix;
   final Map<String, String> defaultLabGroupLabels;
 
@@ -82,11 +87,18 @@ final Map<VlLocale, ClinicalUiMessages> kClinicalUiMessages = {
     ddiSourcesLabel: 'References',
     unsupportedBackupVersionError: (found, max) =>
         'This backup uses a newer data format (v$found; max supported v$max). Please upgrade the app before importing.',
-    importDiagnosticsSuffix: (repairedDrugs, skippedDrugs, skippedDoses) {
+    importDiagnosticsSuffix: (
+      repairedDrugs,
+      skippedDrugs,
+      skippedDoses, {
+      int deferredDoses = 0,
+    }) {
       final parts = <String>[
         if (repairedDrugs > 0) '$repairedDrugs legacy drug(s) auto-repaired',
         if (skippedDrugs > 0) '$skippedDrugs invalid drug(s) skipped',
         if (skippedDoses > 0) '$skippedDoses invalid dose(s) skipped',
+        if (deferredDoses > 0)
+          '$deferredDoses legacy dose(s) queued for drug library',
       ];
       return parts.isEmpty ? '' : ' (${parts.join(', ')})';
     },
@@ -117,11 +129,17 @@ final Map<VlLocale, ClinicalUiMessages> kClinicalUiMessages = {
     ddiSourcesLabel: '參考來源',
     unsupportedBackupVersionError: (found, max) =>
         '此備份來自更新的資料格式版本（v$found，目前最高支援 v$max），請升級應用程式後再匯入。',
-    importDiagnosticsSuffix: (repairedDrugs, skippedDrugs, skippedDoses) {
+    importDiagnosticsSuffix: (
+      repairedDrugs,
+      skippedDrugs,
+      skippedDoses, {
+      int deferredDoses = 0,
+    }) {
       final parts = <String>[
         if (repairedDrugs > 0) '$repairedDrugs 種舊版自訂藥已自動相容修復',
         if (skippedDrugs > 0) '$skippedDrugs 條損壞藥物已略過',
         if (skippedDoses > 0) '$skippedDoses 條損壞記錄已略過',
+        if (deferredDoses > 0) '$deferredDoses 條舊版記錄待安裝藥物庫後恢復',
       ];
       return parts.isEmpty ? '' : '（${parts.join('、')}）';
     },
@@ -152,11 +170,17 @@ final Map<VlLocale, ClinicalUiMessages> kClinicalUiMessages = {
     ddiSourcesLabel: '参照元',
     unsupportedBackupVersionError: (found, max) =>
         'このバックアップはより新しいデータ形式（v$found、対応上限 v$max）です。アプリを更新してからインポートしてください。',
-    importDiagnosticsSuffix: (repairedDrugs, skippedDrugs, skippedDoses) {
+    importDiagnosticsSuffix: (
+      repairedDrugs,
+      skippedDrugs,
+      skippedDoses, {
+      int deferredDoses = 0,
+    }) {
       final parts = <String>[
         if (repairedDrugs > 0) '旧形式の薬剤 $repairedDrugs 件を自動修復',
         if (skippedDrugs > 0) '破損した薬剤 $skippedDrugs 件をスキップ',
         if (skippedDoses > 0) '破損した記録 $skippedDoses 件をスキップ',
+        if (deferredDoses > 0) '旧形式の記録 $deferredDoses 件はライブラリ追加後に復元待機',
       ];
       return parts.isEmpty ? '' : '（${parts.join('・')}）';
     },
@@ -187,11 +211,17 @@ final Map<VlLocale, ClinicalUiMessages> kClinicalUiMessages = {
     ddiSourcesLabel: '参考来源',
     unsupportedBackupVersionError: (found, max) =>
         '此备份来自更新的数据格式版本（v$found，当前最高支持 v$max），请升级应用后再导入。',
-    importDiagnosticsSuffix: (repairedDrugs, skippedDrugs, skippedDoses) {
+    importDiagnosticsSuffix: (
+      repairedDrugs,
+      skippedDrugs,
+      skippedDoses, {
+      int deferredDoses = 0,
+    }) {
       final parts = <String>[
         if (repairedDrugs > 0) '$repairedDrugs 种旧版自定义药已自动兼容修复',
         if (skippedDrugs > 0) '$skippedDrugs 条损坏药物已跳过',
         if (skippedDoses > 0) '$skippedDoses 条损坏记录已跳过',
+        if (deferredDoses > 0) '$deferredDoses 条旧版记录待安装药物库后恢复',
       ];
       return parts.isEmpty ? '' : '（${parts.join('、')}）';
     },

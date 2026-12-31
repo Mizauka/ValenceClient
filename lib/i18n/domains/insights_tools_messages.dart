@@ -128,6 +128,8 @@ class InsightsToolsMessages {
     required this.ssIntervalLabel,
     required this.ssHalfLifeLabel,
     required this.ssBioavailLabel,
+    required this.ssAbsorptionRateLabel,
+    required this.ssAbsorptionRatePlaceholder,
     required this.ssAccumulationFactor,
     required this.ssPeakTroughRatio,
     required this.ssTimeTo90,
@@ -135,6 +137,7 @@ class InsightsToolsMessages {
     required this.ssPeakBodyAmount,
     required this.ssTroughBodyAmount,
     required this.ssAvgBodyAmount,
+    required this.ssTmaxSteady,
     required this.ssLoadingRef,
     required this.injEsterLabel,
     required this.injDoseLabel,
@@ -166,7 +169,9 @@ class InsightsToolsMessages {
     required this.mmeTierCaution,
     required this.mmeTierHigh,
     required this.mmeWarningText,
+    required this.mmeMethadoneCautionText,
     required this.mmeTableHeader,
+    required this.mmeTableFootnote,
     required this.solModeConc,
     required this.solModeDose,
     required this.solModeDilute,
@@ -317,6 +322,8 @@ class InsightsToolsMessages {
   final String ssIntervalLabel;
   final String ssHalfLifeLabel;
   final String ssBioavailLabel;
+  final String ssAbsorptionRateLabel;
+  final String ssAbsorptionRatePlaceholder;
   final String ssAccumulationFactor;
   final String ssPeakTroughRatio;
   final String ssTimeTo90;
@@ -324,6 +331,7 @@ class InsightsToolsMessages {
   final String ssPeakBodyAmount;
   final String ssTroughBodyAmount;
   final String ssAvgBodyAmount;
+  final String ssTmaxSteady;
   final String ssLoadingRef;
 
   final String injEsterLabel;
@@ -360,7 +368,9 @@ class InsightsToolsMessages {
   final String mmeTierCaution;
   final String mmeTierHigh;
   final String mmeWarningText;
+  final String mmeMethadoneCautionText;
   final String mmeTableHeader;
+  final String mmeTableFootnote;
 
   final String solModeConc;
   final String solModeDose;
@@ -514,6 +524,8 @@ final Map<VlLocale, InsightsToolsMessages> kInsightsToolsMessages = {
     ssIntervalLabel: '给药间隔 τ (小时)',
     ssHalfLifeLabel: '半衰期 t½ (小时)',
     ssBioavailLabel: '生物利用度 F (%)',
+    ssAbsorptionRateLabel: '吸收速率常数 ka (h⁻¹，选填)',
+    ssAbsorptionRatePlaceholder: '留空按静推瞬时吸收；口服常填 0.5–2.0',
     ssAccumulationFactor: '蓄积指数 R',
     ssPeakTroughRatio: '峰谷比',
     ssTimeTo90: '90% 稳态',
@@ -521,6 +533,7 @@ final Map<VlLocale, InsightsToolsMessages> kInsightsToolsMessages = {
     ssPeakBodyAmount: '稳态峰值体内量',
     ssTroughBodyAmount: '稳态谷值体内量',
     ssAvgBodyAmount: '稳态平均体内量',
+    ssTmaxSteady: '稳态达峰时间 Tmax',
     ssLoadingRef: '理论负荷剂量参考',
     injEsterLabel: '注射用酯类',
     injDoseLabel: '单次注射剂量 (mg)',
@@ -554,7 +567,11 @@ final Map<VlLocale, InsightsToolsMessages> kInsightsToolsMessages = {
     mmeTierHigh: '高过量/呼吸抑制风险 (≥90 MME/日)',
     mmeWarningText:
         '基于 CDC 2022 临床指南口服 MME 参考系数。MME 仅用于风险评估，绝对不可直接用于阿片轮换计算（尤其是美沙酮呈非线性蓄积）。',
-    mmeTableHeader: '已发表口服 MME 转换系数表',
+    mmeMethadoneCautionText:
+        '美沙酮特别警示：CDC 2022 统一使用人群监测参考系数 4.7，但美沙酮半衰期长且个体波动极大（8–59 小时），高剂量时呼吸抑制与过量风险呈非线性急剧上升，严禁按 MME 直接换算或轮换美沙酮剂量。',
+    mmeTableHeader: '已发表口服 MME 转换系数表（CDC 2022）',
+    mmeTableFootnote:
+        '* 美沙酮在 CDC 2022 指南中采用单一监测系数 4.7，但临床呈非线性蓄积，不可用于等镇痛轮换。† 双氢可待因、哌替啶为 CDC 2022 表 1 之外的补充临床参考系数。',
     solModeConc: '求浓度',
     solModeDose: '剂量→体积',
     solModeDilute: '母液稀释',
@@ -705,6 +722,8 @@ final Map<VlLocale, InsightsToolsMessages> kInsightsToolsMessages = {
     ssIntervalLabel: '給藥間隔 τ (小時)',
     ssHalfLifeLabel: '半衰期 t½ (小時)',
     ssBioavailLabel: '生體可用率 F (%)',
+    ssAbsorptionRateLabel: '吸收速率常數 ka (h⁻¹，選填)',
+    ssAbsorptionRatePlaceholder: '留空按靜推瞬時吸收；口服常填 0.5–2.0',
     ssAccumulationFactor: '蓄積指數 R',
     ssPeakTroughRatio: '峰谷比',
     ssTimeTo90: '90% 穩態',
@@ -712,6 +731,7 @@ final Map<VlLocale, InsightsToolsMessages> kInsightsToolsMessages = {
     ssPeakBodyAmount: '穩態峰值體內量',
     ssTroughBodyAmount: '穩態谷值體內量',
     ssAvgBodyAmount: '穩態平均體內量',
+    ssTmaxSteady: '穩態達峰時間 Tmax',
     ssLoadingRef: '理論負荷劑量參考',
     injEsterLabel: '注射用酯類',
     injDoseLabel: '單次注射劑量 (mg)',
@@ -744,7 +764,11 @@ final Map<VlLocale, InsightsToolsMessages> kInsightsToolsMessages = {
     mmeTierHigh: '高過量/呼吸抑制風險 (≥90 MME/日)',
     mmeWarningText:
         '基於 CDC 2022 臨床指南口服 MME 參考係數。MME 僅供風險評估，絕對不可直接用於鴉片輪換計算（美沙酮呈非線性蓄積）。',
-    mmeTableHeader: '已發表口服 MME 轉換係數表',
+    mmeMethadoneCautionText:
+        '美沙酮特別警示：CDC 2022 統一使用群體監測參考係數 4.7，但美沙酮半衰期長且個體波動極大（8–59 小時），高劑量時呼吸抑制與過量風險呈非線性急劇上升，嚴禁依 MME 直接換算或輪換美沙酮劑量。',
+    mmeTableHeader: '已發表口服 MME 轉換係數表（CDC 2022）',
+    mmeTableFootnote:
+        '* 美沙酮在 CDC 2022 指南中採用單一監測係數 4.7，但臨床呈非線性蓄積，不可用於等鎮痛輪換。† 雙氫可待因、哌替啶為 CDC 2022 表 1 之外的補充臨床參考係數。',
     solModeConc: '求濃度',
     solModeDose: '劑量→體積',
     solModeDilute: '母液稀釋',
@@ -902,6 +926,8 @@ final Map<VlLocale, InsightsToolsMessages> kInsightsToolsMessages = {
     ssIntervalLabel: 'Interval τ (hours)',
     ssHalfLifeLabel: 'Half-Life t½ (hours)',
     ssBioavailLabel: 'Bioavailability F (%)',
+    ssAbsorptionRateLabel: 'Absorption Rate ka (h⁻¹, optional)',
+    ssAbsorptionRatePlaceholder: 'Blank = IV bolus; typical oral IR 0.5–2.0',
     ssAccumulationFactor: 'Accumulation R',
     ssPeakTroughRatio: 'Peak / Trough',
     ssTimeTo90: '90% Steady State',
@@ -909,6 +935,7 @@ final Map<VlLocale, InsightsToolsMessages> kInsightsToolsMessages = {
     ssPeakBodyAmount: 'Steady-State Peak Load',
     ssTroughBodyAmount: 'Steady-State Trough Load',
     ssAvgBodyAmount: 'Steady-State Mean Load',
+    ssTmaxSteady: 'Steady-State Time to Peak',
     ssLoadingRef: 'Theoretical Loading Ref',
     injEsterLabel: 'Injectable Ester',
     injDoseLabel: 'Injection Dose (mg)',
@@ -942,7 +969,11 @@ final Map<VlLocale, InsightsToolsMessages> kInsightsToolsMessages = {
     mmeTierHigh: 'Elevated Overdose Risk (≥90 MME/day)',
     mmeWarningText:
         'Uses CDC 2022 oral MME reference factors for risk awareness only. Never use directly for opioid rotation (methadone accumulates non-linearly).',
-    mmeTableHeader: 'Published Oral MME Conversion Table',
+    mmeMethadoneCautionText:
+        'Methadone caution: CDC 2022 uses a single 4.7 surveillance factor, yet methadone has a long, highly variable half-life (8–59 h) and nonlinear dose-toxicity risk. Never use MME to convert to or from methadone.',
+    mmeTableHeader: 'Published Oral MME Conversion Table (CDC 2022)',
+    mmeTableFootnote:
+        '* Methadone uses the single CDC 2022 Table 1 surveillance factor (4.7) but exhibits nonlinear accumulation; never use for equianalgesic rotation. † Dihydrocodeine and meperidine are supplemental clinical reference factors outside CDC 2022 Table 1.',
     solModeConc: 'Concentration',
     solModeDose: 'Dose → Vol',
     solModeDilute: 'Dilution',
@@ -1095,6 +1126,8 @@ final Map<VlLocale, InsightsToolsMessages> kInsightsToolsMessages = {
     ssIntervalLabel: '投与間隔 τ (時間)',
     ssHalfLifeLabel: '半減期 t½ (時間)',
     ssBioavailLabel: '生物学的利用率 F (%)',
+    ssAbsorptionRateLabel: '吸収速度定数 ka (h⁻¹・任意)',
+    ssAbsorptionRatePlaceholder: '空欄＝静注モデル／通常経口 0.5–2.0',
     ssAccumulationFactor: '蓄積係数 R',
     ssPeakTroughRatio: 'ピーク/トラフ比',
     ssTimeTo90: '90% 定常',
@@ -1102,6 +1135,7 @@ final Map<VlLocale, InsightsToolsMessages> kInsightsToolsMessages = {
     ssPeakBodyAmount: '定常ピーク体内量',
     ssTroughBodyAmount: '定常トラフ体内量',
     ssAvgBodyAmount: '定常平均体内量',
+    ssTmaxSteady: '定常ピーク到達時間 Tmax',
     ssLoadingRef: '理論初回負荷量参考',
     injEsterLabel: '注射用エステル',
     injDoseLabel: '1回注射量 (mg)',
@@ -1135,7 +1169,11 @@ final Map<VlLocale, InsightsToolsMessages> kInsightsToolsMessages = {
     mmeTierHigh: '過量・呼吸抑制リスク高 (≥90 MME/日)',
     mmeWarningText:
         'CDC 2022 経口 MME 参考係数を使用。リスク把握専用であり、オピオイドローテーション計算には直接使用しないでください。',
-    mmeTableHeader: '公表経口 MME 換算係数表',
+    mmeMethadoneCautionText:
+        'メサドン注意：CDC 2022 では一律 4.7 の監視係数を用いますが、メサドンは半減期が長く個体差が極めて大きく（8–59 時間）、高用量では呼吸抑制・過量リスクが非線形に急増します。MME でメサドンへ直接換算・切替しないでください。',
+    mmeTableHeader: '公表経口 MME 換算係数表（CDC 2022）',
+    mmeTableFootnote:
+        '* メサドンは CDC 2022 表 1 の単一係数 4.7 を用いますが非線形に蓄積するため、等鎮痛ローテーションには使用不可です。† ジヒドロコデイン・ペチジンは CDC 2022 表 1 外の補足臨床参考係数です。',
     solModeConc: '濃度計算',
     solModeDose: '用量→体積',
     solModeDilute: '希釈計算',
