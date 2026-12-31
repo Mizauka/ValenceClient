@@ -2,15 +2,16 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart' show rootBundle;
+import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:valence_drug_data_list/valence_drug_data_list.dart';
 
 import '../engine/index.dart';
 import '../services/app_log.dart';
 import '../services/database/valence_database.dart';
+import '../services/drug_library_loader.dart';
 import 'engine_persistence.dart';
 import 'legacy_prefs_migration.dart';
+import 'package_insert_repository.dart';
 import 'zh_search_normalizer.dart';
 
 part 'engine_store_models.dart';
@@ -26,29 +27,31 @@ class EngineStore extends _EngineStoreBase with _EngineStoreMutationsMixin {
   static const String plansStorageKey = EnginePersistence.plansStorageKey;
   static const String weightCacheKey = EnginePersistence.weightCacheKey;
 
-  static const Map<JournalGroup, String> journalAssetPaths = {
-    JournalGroup.common: ValenceDrugAssets.journalCommon,
-    JournalGroup.prescription: ValenceDrugAssets.journalPrescription,
-    JournalGroup.chinaClass2: ValenceDrugAssets.journalChinaClass2,
-    JournalGroup.chinaClass1: ValenceDrugAssets.journalChinaClass1,
-    JournalGroup.blackZone: ValenceDrugAssets.journalBlackZone,
-  };
-
-  static const List<String> ddiAssetPaths = ValenceDrugAssets.ddiAssets;
   static const Duration undoWindow = Duration(seconds: 5);
   static const Duration defaultDebounce = Duration(milliseconds: 150);
 }
 
 abstract class _EngineStoreBase extends ChangeNotifier {
-
   final ValenceEngine _engine = ValenceEngine();
   final Expando<String> _searchIndexCache = Expando<String>();
-  final Map<String, List<Map<String, dynamic>>> _customDrugSets = {};
-  final Set<JournalGroup> _loadedJournalGroups = {};
-  final Map<JournalGroup, Future<bool>> _journalLoads = {};
-  bool _bundledAssetsEnabled = false;
 
-  List<String> get customDrugSetNames => _customDrugSets.keys.toList()..sort();
+  final List<DrugRecord> _presetDrugs = [];
+  DdiConfig? _presetDdiConfig;
+  final List<InstalledDrugLibrary> _installedLibraries = [];
+  final Map<String, DrugRecord> _userCustomDrugs = {};
+  final Set<String> _libraryDrugIds = {};
+
+  /// Installed external drug libraries (from GitHub URL, ZIP, or JSON).
+  List<InstalledDrugLibrary> get installedLibraries =>
+      List<InstalledDrugLibrary>.unmodifiable(_installedLibraries);
+
+  /// Whether [drugId] is currently provided by an installed & enabled library.
+  bool isDrugFromInstalledLibrary(String drugId) =>
+      _libraryDrugIds.contains(drugId);
+
+  /// Legacy alias returning display names of installed libraries.
+  List<String> get customDrugSetNames =>
+      [for (final lib in _installedLibraries) lib.name]..sort();
 
   ValenceDatabase? _db;
   bool _ownsDb = false;
@@ -203,14 +206,20 @@ abstract class _EngineStoreBase extends ChangeNotifier {
     _recomputeTimer = null;
     _engine.clearDoses();
     _engine.clearLabResults();
-    for (final d in _engine.getAllDrugs().where(
-      (d) => d.source == DrugSource.custom,
-    )) {
+    for (final d in _engine.getAllDrugs().toList()) {
       _engine.removeDrug(d.drugId);
     }
     _engine.setWeight(60.0);
     _engine.setCalibrationModel(CalibrationModelType.ratio);
-    _customDrugSets.clear();
+    _presetDrugs.clear();
+    _presetDdiConfig = null;
+    _installedLibraries.clear();
+    _userCustomDrugs.clear();
+    _libraryDrugIds.clear();
+    _ddiConfig = DdiConfig.empty;
+    _ddiLoadError = null;
+    PackageInsertRepository.instance.clearCache();
+    _allDrugs = const [];
     _plans = const [];
     _doses = const [];
     _labResults = const [];
@@ -234,12 +243,128 @@ abstract class _EngineStoreBase extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Rebuilds the active engine drug registry, merged DDI matrix, and
+  /// [PackageInsertRepository] from [_presetDrugs], enabled
+  /// [_installedLibraries], and [_userCustomDrugs].
+  void _rebuildActiveCatalog() {
+    for (final d in _engine.getAllDrugs().toList()) {
+      _engine.removeDrug(d.drugId);
+    }
+    _libraryDrugIds.clear();
+
+    // 1. Test-injected preset drugs (always empty in production installs)
+    if (_presetDrugs.isNotEmpty) {
+      _engine.registerDrugRecords(_presetDrugs);
+    }
+
+    // 2. Installed & enabled external drug libraries
+    final activeDdiPayloads = <Map<String, dynamic>>[];
+    final activeInsertMaps = <Map<String, Map<String, dynamic>>>[];
+
+    for (final lib in _installedLibraries) {
+      if (!lib.enabled) continue;
+      for (final ds in lib.datasets) {
+        if (!lib.isDatasetEnabled(ds.manifest.id)) continue;
+        for (final raw in ds.rawDrugs) {
+          final res = EnginePersistence.parseUserDrugSafely(raw);
+          if (res.record != null) {
+            _engine.registerDrugRecord(res.record!);
+            _libraryDrugIds.add(res.record!.drugId);
+          }
+        }
+      }
+      if (lib.ddiPayloads.isNotEmpty) {
+        activeDdiPayloads.addAll(lib.ddiPayloads);
+      }
+      if (lib.inserts.isNotEmpty) {
+        activeInsertMaps.add(lib.inserts);
+      }
+    }
+
+    // 3. Hand-created single custom drugs (always preserved independently)
+    for (final rec in _userCustomDrugs.values) {
+      _engine.registerDrugRecord(rec);
+    }
+
+    // 4. Rebuild merged DDI config
+    if (activeDdiPayloads.isEmpty) {
+      _ddiConfig = _presetDdiConfig ?? DdiConfig.empty;
+    } else {
+      try {
+        final journalOnly = <String>{};
+        final classesById = <String, Map<String, dynamic>>{};
+        final rulesByPair = <String, Map<String, dynamic>>{};
+        for (final payload in activeDdiPayloads) {
+          journalOnly.addAll(
+            (payload['journal_only_classes'] as List? ?? const []).map(
+              (v) => v.toString(),
+            ),
+          );
+          for (final rawCls in (payload['classes'] as List? ?? const [])) {
+            if (rawCls is Map) {
+              final m = Map<String, dynamic>.from(rawCls);
+              final id = m['id']?.toString().trim() ?? '';
+              if (id.isNotEmpty) classesById[id] = m;
+            }
+          }
+          for (final rawRule in (payload['interactions'] as List? ?? const [])) {
+            if (rawRule is Map) {
+              final m = Map<String, dynamic>.from(rawRule);
+              final a = m['a']?.toString().trim() ?? '';
+              final b = m['b']?.toString().trim() ?? '';
+              if (a.isNotEmpty && b.isNotEmpty) {
+                final pairKey = ([a, b]..sort()).join('::');
+                rulesByPair[pairKey] = m;
+              }
+            }
+          }
+        }
+        final mergedLibDdi = DdiConfig.fromJson({
+          'journal_only_classes': journalOnly.toList(),
+          'classes': classesById.values.toList(),
+          'interactions': rulesByPair.values.toList(),
+        }, strict: false);
+
+        if (_presetDdiConfig != null) {
+          final mergedClasses = <String, DdiClassInfo>{
+            for (final c in _presetDdiConfig!.classes) c.id: c,
+            for (final c in mergedLibDdi.classes) c.id: c,
+          };
+          final mergedRules = <String, DdiInteraction>{
+            for (final r in _presetDdiConfig!.interactions)
+              ([r.a, r.b]..sort()).join('::'): r,
+            for (final r in mergedLibDdi.interactions)
+              ([r.a, r.b]..sort()).join('::'): r,
+          };
+          _ddiConfig = DdiConfig(
+            journalOnlyClasses: {
+              ..._presetDdiConfig!.journalOnlyClasses,
+              ...mergedLibDdi.journalOnlyClasses,
+            },
+            classes: mergedClasses.values.toList(),
+            interactions: mergedRules.values.toList(),
+          );
+        } else {
+          _ddiConfig = mergedLibDdi;
+        }
+        _ddiLoadError = null;
+      } on Object catch (e) {
+        appLog('EngineStore._rebuildActiveCatalog DDI merge failed: $e');
+        _ddiConfig = _presetDdiConfig ?? DdiConfig.empty;
+        _ddiLoadError = e.toString();
+      }
+    }
+
+    // 5. Synchronize package inserts
+    PackageInsertRepository.instance.replaceFromLibraries(activeInsertMaps);
+  }
+
   Future<void> init({
     ValenceDatabase? database,
     SharedPreferences? prefs,
     List<dynamic>? presetDrugs,
     Map<String, dynamic>? ddiConfigJson,
-    bool loadBundledAssets = true,
+    bool loadBundledAssets = false,
     Set<JournalGroup>? journalGroups,
   }) async {
     if (_ready || _loading) return;
@@ -261,62 +386,31 @@ abstract class _EngineStoreBase extends ChangeNotifier {
         await LegacyPrefsMigration.migrateIfNeeded(_db!, sp);
       }
       final db = _db!;
-      _bundledAssetsEnabled = loadBundledAssets;
-      final loadDdi = ddiConfigJson == null && loadBundledAssets;
-      final loadDrugs = presetDrugs == null && loadBundledAssets;
 
-      if (loadDdi || loadDrugs) {
-        final assetFutures = <Future<dynamic>>[
-          loadDdi ? _loadDdiConfigResult() : Future.value(null),
-          loadDrugs
-              ? rootBundle.loadString(ValenceDrugAssets.hrtDrugs)
-              : Future.value(null),
-          loadDrugs
-              ? rootBundle.loadString(ValenceDrugAssets.generalOtcSupplements)
-              : Future.value(null),
-          loadDrugs
-              ? rootBundle.loadString(ValenceDrugAssets.generalPrescription)
-              : Future.value(null),
-          loadDrugs
-              ? _loadJournalAssets(journalGroups ?? JournalGroup.values.toSet())
-              : Future.value(const <String>[]),
-        ];
-        final loaded = await Future.wait<dynamic>(assetFutures);
-
-        if (loadDdi) {
-          final ddiResult = loaded[0] as ({DdiConfig? config, String? error});
-          if (ddiResult.config != null) {
-            _ddiConfig = ddiResult.config!;
-            _ddiLoadError = null;
-          } else {
-            _ddiConfig = DdiConfig.empty;
-            _ddiLoadError =
-                ddiResult.error ?? 'Empty or unreadable DDI dataset';
+      // Optional test-only preset drugs & DDI config; production installs start
+      // with zero built-in drugs (§10.9).
+      _presetDrugs.clear();
+      if (presetDrugs != null) {
+        for (final raw in presetDrugs) {
+          if (raw is DrugRecord) {
+            _presetDrugs.add(raw);
+          } else if (raw is Map) {
+            _presetDrugs.add(
+              DrugRecord.fromRawJson(Map<String, dynamic>.from(raw)),
+            );
           }
         }
-        if (loadDrugs) {
-          final texts = <String>[
-            loaded[1]! as String,
-            loaded[2]! as String,
-            loaded[3]! as String,
-            ...loaded[4]! as List<String>,
-          ];
-          final records = await _parseDrugTextsOffMain(texts);
-          _engine.registerDrugRecords(records);
-        }
       }
-
+      _presetDdiConfig = null;
       if (ddiConfigJson != null) {
         try {
-          _ddiConfig = DdiConfig.fromJson(ddiConfigJson, strict: true);
+          _presetDdiConfig = DdiConfig.fromJson(ddiConfigJson, strict: true);
           _ddiLoadError = null;
         } on Object catch (e) {
+          _presetDdiConfig = null;
           _ddiConfig = DdiConfig.empty;
           _ddiLoadError = e.toString();
         }
-      }
-      if (presetDrugs != null) {
-        _engine.registerDrugs(presetDrugs);
       }
 
       // 1. Load user profile & lab results from encrypted Drift DB
@@ -343,43 +437,63 @@ abstract class _EngineStoreBase extends ChangeNotifier {
         }
       }
 
-      // 2. Load custom drugs from encrypted Drift DB
+      // 2. Load hand-created custom drugs from encrypted Drift DB
+      _userCustomDrugs.clear();
       final customRows = await db.loadCustomDrugs();
       for (final row in customRows) {
         try {
           final parsed = jsonDecode(row.payloadJson);
           final res = EnginePersistence.parseUserDrugSafely(parsed);
           if (res.record != null) {
-            _engine.registerDrugRecord(res.record!);
+            _userCustomDrugs[res.record!.drugId] = res.record!;
           }
         } on Object catch (e) {
           appLog('EngineStore.init skipped malformed custom drug: $e');
         }
       }
 
-      // 3. Load custom drug sets from encrypted Drift DB
-      final customSetRows = await db.loadCustomDrugSets();
-      _customDrugSets.clear();
-      for (final row in customSetRows) {
-        try {
-          final parsed = jsonDecode(row.payloadJson);
-          if (parsed is List) {
-            final items = parsed
-                .whereType<Map>()
-                .map((raw) => Map<String, dynamic>.from(raw))
-                .toList();
-            _customDrugSets[row.setName] = items;
-            for (final item in items) {
-              final res = EnginePersistence.parseUserDrugSafely(item);
-              if (res.record != null) {
-                _engine.registerDrugRecord(res.record!);
-              }
-            }
-          }
-        } on Object catch (e) {
-          appLog('EngineStore.init skipped malformed custom set: $e');
+      // 3. Load installed drug libraries from encrypted Drift DB
+      _installedLibraries.clear();
+      final libraryRows = await db.loadDrugLibraries();
+      for (final row in libraryRows) {
+        final lib = InstalledDrugLibrary.fromDbRow(row);
+        if (lib != null) {
+          _installedLibraries.add(lib);
         }
       }
+
+      // Auto-migrate any legacy DbCustomDrugSets rows into DbDrugLibraries
+      final legacySetRows = await db.loadCustomDrugSets();
+      if (legacySetRows.isNotEmpty) {
+        var migratedAny = false;
+        final existingIds = {for (final l in _installedLibraries) l.id};
+        for (final row in legacySetRows) {
+          try {
+            final lib = DrugLibraryLoader.parseBareJsonString(
+              filename: '${row.setName}.json',
+              content: row.payloadJson,
+              sourceKind: DrugLibrarySourceKind.legacySet,
+            );
+            if (!existingIds.contains(lib.id)) {
+              _installedLibraries.add(lib);
+              existingIds.add(lib.id);
+              migratedAny = true;
+            }
+          } on Object catch (e) {
+            appLog('EngineStore.init skipped malformed legacy set: $e');
+          }
+        }
+        if (migratedAny) {
+          await db.replaceAllDrugLibraries([
+            for (final lib in _installedLibraries)
+              EnginePersistence.toDrugLibraryCompanion(lib),
+          ]);
+        }
+        await db.replaceAllCustomDrugSets(const []);
+      }
+
+      // Populate active engine catalog before resolving doses
+      _rebuildActiveCatalog();
 
       // 4. Load doses from encrypted Drift DB
       final doseRows = await db.loadDoses();
@@ -417,8 +531,9 @@ abstract class _EngineStoreBase extends ChangeNotifier {
         await EnginePersistence.persistSlices(
           database: db,
           engine: _engine,
-          customDrugSets: _customDrugSets,
           plans: _plans,
+          userCustomDrugs: _userCustomDrugs.values,
+          drugLibraries: _installedLibraries,
           writeQueue: _writeQueue,
           doses: true,
         );
@@ -779,10 +894,6 @@ abstract class _EngineStoreBase extends ChangeNotifier {
     _recompute();
     notifyListeners();
   }
-
-
-  Future<({DdiConfig? config, String? error})> _loadDdiConfigResult();
-  Future<List<String>> _loadJournalAssets(Set<JournalGroup> groups);
 
   void _notify() => notifyListeners();
 }

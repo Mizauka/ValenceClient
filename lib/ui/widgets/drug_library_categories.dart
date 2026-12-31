@@ -31,9 +31,7 @@ List<DrugCategoryBucket> resolveDrugCategories({
   final ls = msg.librarySafety;
 
   final filtered = ctrl.engine.allDrugs.where((d) {
-    if (d.source == DrugSource.journal &&
-        (d.journalGroup == null ||
-            !visibleJournalGroups.contains(d.journalGroup))) {
+    if (!ctrl.isDrugVisible(d)) {
       return false;
     }
     if (activeSource == 'hrt' && d.source != DrugSource.hrt) {
@@ -87,6 +85,7 @@ List<DrugCategoryBucket> resolveDrugCategories({
   }
 
   if (activeSource == 'all' || activeSource == 'journal') {
+    final groupedJournalIds = <String>{};
     for (final group in const [
       JournalGroup.common,
       JournalGroup.prescription,
@@ -94,15 +93,31 @@ List<DrugCategoryBucket> resolveDrugCategories({
       JournalGroup.chinaClass1,
       JournalGroup.blackZone,
     ]) {
-      if (!visibleJournalGroups.contains(group)) continue;
       final drugs = filtered
           .where((d) => d.source == DrugSource.journal && d.journalGroup == group)
           .toList();
       if (drugs.isEmpty) continue;
+      for (final d in drugs) {
+        groupedJournalIds.add(d.drugId);
+      }
       categories.add((
         id: 'journal:${group.id}',
         label: resolveJournalGroupShortLabel(group, loc),
         drugs: drugs,
+      ));
+    }
+    final ungroupedJournal = filtered
+        .where(
+          (d) =>
+              d.source == DrugSource.journal &&
+              !groupedJournalIds.contains(d.drugId),
+        )
+        .toList();
+    if (ungroupedJournal.isNotEmpty) {
+      categories.add((
+        id: 'journal:other',
+        label: ls.sourceJournalLabel,
+        drugs: ungroupedJournal,
       ));
     }
   }

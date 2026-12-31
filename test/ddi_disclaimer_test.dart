@@ -82,33 +82,18 @@ void main() {
       await t.pumpAndSettle();
       expect(c.prefs.needsOnboarding, isFalse);
 
-      // Navigate to Settings -> toggle prescription library ON -> per-library disclaimer appears.
+      // Navigate to Settings -> Drug Libraries section is shown instead of built-in journal toggles.
       c.workbench.setActivitySection(ActivitySection.settings);
       await t.pumpAndSettle();
 
-      // Fresh install starts with psychoactive libraries off until explicitly accepted.
-      expect(c.prefs.isJournalGroupEnabled(JournalGroup.prescription), isFalse);
-      await t.ensureVisible(find.byType(VlSwitch).at(1));
-      await t.pumpAndSettle();
-      await t.tap(find.byType(VlSwitch).at(1));
-      await t.pumpAndSettle();
-      expect(find.text('一般处方精神类药物'), findsWidgets);
-
-      // Cancel keeps the prescription category disabled.
-      await t.tap(find.text('取消'));
-      await t.pumpAndSettle();
-      expect(c.prefs.isJournalGroupEnabled(JournalGroup.prescription), isFalse);
-
-      // Confirm enables the prescription category.
-      await t.ensureVisible(find.byType(VlSwitch).at(1));
-      await t.pumpAndSettle();
-      await t.tap(find.byType(VlSwitch).at(1));
-      await t.pumpAndSettle();
-      await t.tap(find.text('我理解并继续'));
-      await t.pumpAndSettle();
-      expect(c.prefs.isJournalGroupEnabled(JournalGroup.prescription), isTrue);
-      expect(c.prefs.showJournalDrugs, isTrue);
-      expect(c.prefs.journalDisclaimerAccepted, isTrue);
+      expect(
+        find.byKey(const ValueKey('drug-library-url-input')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('drug-library-import-zip-btn')),
+        findsOneWidget,
+      );
 
       // Scroll down to Disclaimers & Safety section and verify both re-view entries work.
       await t.ensureVisible(find.text('查看应用免责声明'));
@@ -241,19 +226,23 @@ void main() {
       await t.pumpAndSettle();
       expect(t.takeException(), isNull);
 
-      // Open mobile Settings push page -> toggle Journal ON -> second disclaimer wraps cleanly.
+      // Open mobile Settings push page -> verify Drug Libraries section and disclaimer dialog wrap cleanly.
       c.workbench.openSettingsPage(c.locale.locale);
       await t.pumpAndSettle();
 
-      await t.ensureVisible(find.byType(VlSwitch).at(1));
-      await t.pumpAndSettle();
-      await t.tap(find.byType(VlSwitch).at(1));
-      await t.pumpAndSettle();
-
-      expect(find.text('Prescription psychiatric medicines'), findsWidgets);
+      expect(
+        find.byKey(const ValueKey('drug-library-url-input')),
+        findsOneWidget,
+      );
       expect(t.takeException(), isNull);
 
-      await t.tap(find.text('I understand and continue'));
+      await t.ensureVisible(find.text(c.messages.settings.viewJournalDisclaimerBtn));
+      await t.pumpAndSettle();
+      await t.tap(find.text(c.messages.settings.viewJournalDisclaimerBtn));
+      await t.pumpAndSettle();
+      expect(t.takeException(), isNull);
+
+      await t.tap(find.text(c.messages.disclaimer.generalCloseBtn));
       await t.pumpAndSettle();
       expect(t.takeException(), isNull);
     },

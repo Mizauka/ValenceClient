@@ -1,102 +1,64 @@
-import 'dart:async' show unawaited;
-import 'dart:convert';
-
-import 'package:flutter/services.dart' show rootBundle;
-import 'package:valence_drug_data_list/valence_drug_data_list.dart';
-
 import '../engine/index.dart';
 import '../services/app_log.dart';
 
-/// Lazy, shard-cached loader for official package inserts and harm-reduction
-/// monographs bundled in `valence_drug_data_list/assets/data/inserts/`.
+/// In-memory repository for package inserts and harm-reduction monographs
+/// provided by user-installed drug libraries (§10.9, §30.9).
 ///
-/// Shards are only loaded from disk on demand when a user opens `DrugDetailView`,
-/// keeping app cold-start time and memory overhead at zero.
+/// The client ships zero bundled inserts; whenever drug libraries are loaded,
+/// enabled, toggled, or updated, [EngineStore] synchronizes active inserts here.
 class PackageInsertRepository {
   PackageInsertRepository._();
 
   static final PackageInsertRepository instance = PackageInsertRepository._();
 
-  final Map<String, Map<String, DrugPackageInsert>> _shardCache = {};
-  final Map<String, Future<Map<String, DrugPackageInsert>>> _inflight = {};
+  final Map<String, DrugPackageInsert> _byDrugId = {};
 
-  /// Resolves the insert shard key for [drug], or `null` for custom substances.
-  static String? shardKeyForDrug(DrugRecord drug) {
-    if (drug.source == DrugSource.custom) return null;
-    if (drug.source == DrugSource.journal) {
-      return drug.journalGroup?.id;
-    }
-    final gg = drug.generalGroup;
-    if (gg == 'otc') return 'general_otc';
-    if (gg == 'prescription') return 'general_prescription';
-    return 'hrt';
-  }
-
-  /// Synchronously returns a cached insert if its shard has already been loaded.
-  DrugPackageInsert? getCached(DrugRecord drug) {
-    final shardKey = shardKeyForDrug(drug);
-    if (shardKey == null) return null;
-    return _shardCache[shardKey]?[drug.drugId];
-  }
-
-  /// Loads and caches the shard containing [drug], returning its package insert
-  /// or `null` if unavailable.
-  Future<DrugPackageInsert?> loadForDrug(DrugRecord drug) async {
-    final shardKey = shardKeyForDrug(drug);
-    if (shardKey == null) return null;
-    final cached = _shardCache[shardKey];
-    if (cached != null) return cached[drug.drugId];
-
-    final existingFuture = _inflight[shardKey];
-    if (existingFuture != null) {
-      final loaded = await existingFuture;
-      return loaded[drug.drugId];
-    }
-
-    final assetPath = ValenceDrugAssets.insertAssetsByShard[shardKey];
-    if (assetPath == null) return null;
-
-    final future = _loadShard(shardKey, assetPath);
-    _inflight[shardKey] = future;
-    try {
-      final loaded = await future;
-      _shardCache[shardKey] = loaded;
-      return loaded[drug.drugId];
-    } finally {
-      unawaited(_inflight.remove(shardKey));
-    }
-  }
-
-  Future<Map<String, DrugPackageInsert>> _loadShard(
-    String shardKey,
-    String assetPath,
-  ) async {
-    try {
-      final raw = await rootBundle.loadString(assetPath);
-      final decoded = jsonDecode(raw);
-      if (decoded is! Map) return const {};
-      final out = <String, DrugPackageInsert>{};
-      decoded.forEach((k, v) {
-        if (v is Map) {
-          final id = k.toString();
-          final insert = DrugPackageInsert.fromJson(
-            id,
-            Map<String, dynamic>.from(v),
-          );
+  /// Replaces all active inserts from the currently enabled drug libraries.
+  ///
+  /// Libraries are applied in installation order; later entries override
+  /// earlier ones for the same `drug_id`.
+  void replaceFromLibraries(
+    Iterable<Map<String, Map<String, dynamic>>> libraryInsertMaps,
+  ) {
+    _byDrugId.clear();
+    for (final rawMap in libraryInsertMaps) {
+      rawMap.forEach((drugId, rawInsert) {
+        try {
+          final insert = DrugPackageInsert.fromJson(drugId, rawInsert);
           if (insert.hasContent) {
-            out[id] = insert;
+            _byDrugId[drugId] = insert;
           }
+        } on Object catch (e) {
+          appLog('PackageInsertRepository: skipped invalid insert "$drugId" ($e)');
         }
       });
-      return out;
-    } on Object catch (e) {
-      appLog('PackageInsertRepository: failed loading $shardKey ($e)');
-      return const {};
     }
   }
 
-  /// Clears in-memory shard cache (useful in tests).
+  /// Registers a single raw insert map (useful in tests or single-library updates).
+  void registerRawInserts(Map<String, Map<String, dynamic>> rawMap) {
+    rawMap.forEach((drugId, rawInsert) {
+      try {
+        final insert = DrugPackageInsert.fromJson(drugId, rawInsert);
+        if (insert.hasContent) {
+          _byDrugId[drugId] = insert;
+        }
+      } on Object catch (e) {
+        appLog('PackageInsertRepository: skipped invalid insert "$drugId" ($e)');
+      }
+    });
+  }
+
+  /// Synchronously returns the package insert for [drug] if an installed
+  /// enabled library provides one.
+  DrugPackageInsert? getCached(DrugRecord drug) => _byDrugId[drug.drugId];
+
+  /// Returns the package insert for [drug] if available.
+  Future<DrugPackageInsert?> loadForDrug(DrugRecord drug) async =>
+      _byDrugId[drug.drugId];
+
+  /// Clears all cached inserts (used on vault lock and in tests).
   void clearCache() {
-    _shardCache.clear();
+    _byDrugId.clear();
   }
 }

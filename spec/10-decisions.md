@@ -66,3 +66,17 @@
   3. 明确 Web 端能力边界：提供浏览器文件导入/导出（`file_selector`），不包含 PWA 安装提示、Web File System Access 文件夹同步、系统通知或原生托盘/后台调度。
 - 原因：免安装在线体验和跨设备临时访问价值高，且 Flutter 3.50 Wasm + `sqlite3mc.wasm` 可在纯浏览器内完整保持本地加密与离线计算，无需引入后端。
 - 影响：取代 §10.6；`CLAUDE.md`、`README.md`、`README.zh-CN.md`、`PARITY.md`、`.github/workflows/build.yml`、`.github/workflows/pages.yml`、`.agents/rules/dependencies.md`。
+
+## §10.9 安装默认空药物库 + 标准化外部药物库协议（仓库链接 / ZIP）
+
+- 日期：2026-12-31
+- 决定：
+  1. `ValenceClient` 安装并首次启动后**默认不包含任何内置药物、DDI 规则或说明书**，不再在运行时自动加载 `valence_drug_data_list` 的内置资产（该包不再作为运行时默认数据来源，仅作为可选测试夹具或独立标准药物库仓库存在）。
+  2. 原「自定义药物集（`CustomDrugSets`）」升级为标准化的**「药物库（Drug Libraries）」**系统，支持：
+     - 填写标准药物库仓库链接（如 `https://github.com/<owner>/<repo>`、`owner/repo`、清单 URL 或直链 `.zip`）在线拉取并导入；
+     - 本地手动选择 `.zip` 药物库归档包（兼容 GitHub Download ZIP 顶层目录）或单个 `.json` 药物数组文件离线导入；
+     - 在加密 Drift 数据库（`DbDrugLibraries`）中离线持久化每个库的清单、药物记录、DDI 规则与说明书分片，支持按库启停、按库内分组启停、从仓库链接一键更新及删除；
+     - 个人手建自定义单药（`DbCustomDrugs`）继续独立保留，不受药物库增删影响。
+  3. `ValenceDrugDataList` 仓库同步清理全部实验性化学品（RC / `black_zone`），仅保留常见 OTC/补剂、常见处方药、常见精神科药、一类/二类管制药物（临床精麻与传统经典管制物）及常见激素类药物（HRT），并在根目录提供标准 `valence_library.json` 清单，作为首个标准药物库示范仓库。
+- 原因：客户端本体与药物数据解耦后，既避免应用本体默认携带任何敏感/受控物质清单，又允许用户按自身需求与合规边界自行导入、更新、组合不同药物库（含 HRT、临床精神科或自定义团队库），同时导入后全部内容保存在本机加密库内，保持 100% 离线可用。
+- 影响：§30.1、§30.6、§30.9、`lib/services/database/valence_database.dart`、`lib/services/drug_library_loader.dart`、`lib/state/engine_store.dart`、`lib/state/package_insert_repository.dart`、`lib/ui/widgets/custom_drug_sets_panel.dart`、`lib/ui/views/onboarding/onboarding_flow_view.dart`。

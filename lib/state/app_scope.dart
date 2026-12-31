@@ -82,7 +82,7 @@ class ValenceAppController {
   ValenceDatabase Function(String hexKey)? _databaseFactory;
   List<dynamic>? _initPresetDrugs;
   Map<String, dynamic>? _initDdiConfigJson;
-  bool _initLoadBundledAssets = true;
+  bool _initLoadBundledAssets = false;
   bool _initUseInMemoryDatabase = false;
 
   bool _listenersAttached = false;
@@ -254,6 +254,9 @@ class ValenceAppController {
 
   bool isDrugVisible(DrugRecord drug) {
     if (drug.source != DrugSource.journal) return true;
+    // Drugs provided by an installed & enabled drug library dataset are
+    // directly governed by that library's dataset switches.
+    if (engine.isDrugFromInstalledLibrary(drug.drugId)) return true;
     final group = drug.journalGroup;
     return group != null && prefs.isJournalGroupEnabled(group);
   }
@@ -331,14 +334,7 @@ class ValenceAppController {
 
     await prefs.init(null, db);
     unawaited(keyService.setNativePrivacyBlurEnabled(prefs.blurInBackground));
-    final enabledJournalGroups = prefs.enabledJournalGroups;
-    final immediateJournalGroups = <JournalGroup>{
-      if (enabledJournalGroups.contains(JournalGroup.common))
-        JournalGroup.common,
-    };
-    _deferredJournalGroups = enabledJournalGroups.difference(
-      immediateJournalGroups,
-    );
+    _deferredJournalGroups = const {};
     await Future.wait([
       colors.init(null, db),
       workbench.init(null, db),
@@ -349,7 +345,6 @@ class ValenceAppController {
         presetDrugs: _initPresetDrugs,
         ddiConfigJson: _initDdiConfigJson,
         loadBundledAssets: _initLoadBundledAssets,
-        journalGroups: immediateJournalGroups,
       ),
     ]);
   }
@@ -360,7 +355,7 @@ class ValenceAppController {
     ValenceDatabase Function(String hexKey)? databaseFactory,
     List<dynamic>? presetDrugs,
     Map<String, dynamic>? ddiConfigJson,
-    bool loadBundledAssets = true,
+    bool loadBundledAssets = false,
     bool? useInMemoryDatabase,
   }) async {
     _sharedPrefs = sharedPrefs ?? await SharedPreferences.getInstance();

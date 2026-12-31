@@ -18,6 +18,7 @@ import '../../state/app_scope.dart';
 import '../../state/engine_persistence.dart'
     show UnsupportedBackupVersionException;
 import '../widgets/android_keep_alive_dialog.dart';
+import '../widgets/custom_drug_sets_panel.dart';
 import '../widgets/disclaimer_dialogs.dart';
 import '../widgets/emergency_help_sheet.dart';
 import '../widgets/flat_ui.dart';
@@ -380,11 +381,11 @@ class _SettingsPanelState extends State<SettingsPanel> {
                         ),
                       ),
 
-                      // Journal Library categories, disclaimers and custom sets
+                      // Drug Libraries (Repo URL / ZIP / JSON)
                       _SettingSection(
-                        label: sMsg.journalLibraryLabel,
+                        label: msg.drugLibraries.sectionTitle,
                         defaultOpen: true,
-                        child: JournalLibrarySettings(ctrl: ctrl),
+                        child: DrugLibrariesPanel(ctrl: ctrl, hideTitle: true),
                       ),
 
                       // Charts & Pharmacodynamic Effect Curve Settings

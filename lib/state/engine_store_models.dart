@@ -1,35 +1,5 @@
 part of 'engine_store.dart';
 
-List<DrugRecord> _parseDrugTexts(List<String> texts) {
-  final records = <DrugRecord>[];
-  for (final text in texts) {
-    final decoded = jsonDecode(text);
-    if (decoded is! List) continue;
-    for (final raw in decoded) {
-      if (raw is Map) {
-        records.add(DrugRecord.fromRawJson(Map<String, dynamic>.from(raw)));
-      }
-    }
-  }
-  return records;
-}
-
-const int _isolateParseThresholdChars = 32768;
-
-Future<List<DrugRecord>> _parseDrugTextsOffMain(List<String> texts) {
-  var totalChars = 0;
-  for (final text in texts) {
-    totalChars += text.length;
-  }
-  // Avoid spawning background isolates in debug mode: IDE/DAP debuggers launch
-  // with --pause-isolates-on-start, which pauses each spawned compute() worker
-  // during startup while main awaits it (freezing on a blank first frame).
-  if (kIsWeb || kDebugMode || totalChars < _isolateParseThresholdChars) {
-    return Future<List<DrugRecord>>.value(_parseDrugTexts(texts));
-  }
-  return compute(_parseDrugTexts, texts);
-}
-
 enum EngineUndoKind { dose, labResult, plan }
 
 class EngineUndoEntry {

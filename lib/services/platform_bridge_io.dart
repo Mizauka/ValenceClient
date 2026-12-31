@@ -34,6 +34,27 @@ class PlatformBridge {
     ),
   ];
 
+  /// Cross-platform ZIP/JSON type group for drug library package import.
+  static const List<XTypeGroup> libraryArchiveTypeGroups = <XTypeGroup>[
+    XTypeGroup(
+      label: 'Valence Drug Library (ZIP / JSON)',
+      extensions: <String>['zip', 'json'],
+      mimeTypes: <String>[
+        'application/zip',
+        'application/x-zip-compressed',
+        'application/json',
+        'text/plain',
+      ],
+      uniformTypeIdentifiers: <String>[
+        'public.zip-archive',
+        'com.pkware.zip-archive',
+        'public.json',
+        'public.plain-text',
+        'public.data',
+      ],
+    ),
+  ];
+
   static XTypeGroup _typeGroupFor(String filename) {
     final ext = filename.contains('.') ? filename.split('.').last : 'txt';
     final utis = switch (ext.toLowerCase()) {
@@ -232,6 +253,25 @@ class PlatformBridge {
       return PickedTextFile(name: file.name, content: text);
     } on Object catch (e) {
       appLog('PlatformBridge.pickJsonFile failed: $e');
+      return null;
+    }
+  }
+
+  Future<PickedBinaryFile?> pickLibraryArchiveFile() async {
+    try {
+      XFile? file;
+      try {
+        file = await openFile(acceptedTypeGroups: libraryArchiveTypeGroups);
+      } on ArgumentError {
+        file = await openFile();
+      } on PlatformException {
+        file = await openFile();
+      }
+      if (file == null) return null;
+      final bytes = await file.readAsBytes();
+      return PickedBinaryFile(name: file.name, bytes: bytes);
+    } on Object catch (e) {
+      appLog('PlatformBridge.pickLibraryArchiveFile failed: $e');
       return null;
     }
   }

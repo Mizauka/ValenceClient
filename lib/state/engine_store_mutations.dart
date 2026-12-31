@@ -10,6 +10,7 @@ mixin _EngineStoreMutationsMixin on _EngineStoreBase {
       EnginePersistence.exportFolderFiles(
         engine: _engine,
         plans: _plans,
+        userCustomDrugs: _userCustomDrugs.values,
         feelingsJson: feelingsJsonProvider?.call(),
       );
 
@@ -19,91 +20,153 @@ mixin _EngineStoreMutationsMixin on _EngineStoreBase {
 
   Future<void> _persistUser() => _persistSlices(user: true);
 
-  @override
-  Future<({DdiConfig? config, String? error})> _loadDdiConfigResult() async {
-    try {
-      final raw = await Future.wait(EngineStore.ddiAssetPaths.map(rootBundle.loadString));
-      final journalOnly = <String>{};
-      final classes = <dynamic>[];
-      final interactions = <dynamic>[];
-      for (final text in raw) {
-        final decoded = jsonDecode(text);
-        if (decoded is! Map) {
-          throw const FormatException('DDI asset root must be a JSON object');
-        }
-        journalOnly.addAll(
-          (decoded['journal_only_classes'] as List? ?? const []).map(
-            (value) => value.toString(),
-          ),
-        );
-        classes.addAll(decoded['classes'] as List? ?? const []);
-        interactions.addAll(decoded['interactions'] as List? ?? const []);
-      }
-      final config = DdiConfig.fromJson({
-        'journal_only_classes': journalOnly.toList(),
-        'classes': classes,
-        'interactions': interactions,
-      }, strict: true);
-      return (config: config, error: null);
-    } on Object catch (e) {
-      return (config: null, error: e.toString());
-    }
-  }
+  /// No-op compatibility shim retained after removing bundled drug assets (§10.9).
+  Future<bool> ensureJournalGroupLoaded(JournalGroup group) =>
+      Future<bool>.value(true);
 
-  @override
-  Future<List<String>> _loadJournalAssets(Set<JournalGroup> groups) async {
-    final selected = [
-      for (final entry in EngineStore.journalAssetPaths.entries)
-        if (groups.contains(entry.key)) entry,
-    ];
-    if (selected.isEmpty) return const [];
-    final raw = await Future.wait(
-      selected.map((entry) => rootBundle.loadString(entry.value)),
-    );
-    for (final entry in selected) {
-      _loadedJournalGroups.add(entry.key);
-    }
-    return raw;
-  }
-
-  /// Loads one Journal category on demand. The default startup only loads the
-  /// enabled categories, so enabling a new category keeps the initial frame
-  /// fast without reloading the already-loaded ones.
-  Future<bool> ensureJournalGroupLoaded(JournalGroup group) {
-    if (_loadedJournalGroups.contains(group)) return Future.value(true);
-    final existing = _journalLoads[group];
-    if (existing != null) return existing;
-    final future = _loadJournalGroup(group);
-    _journalLoads[group] = future;
-    return future.whenComplete(() => _journalLoads.remove(group));
-  }
-
-  Future<bool> _loadJournalGroup(JournalGroup group) async {
-    if (!_bundledAssetsEnabled) return true;
-    final path = EngineStore.journalAssetPaths[group];
-    if (path == null) return false;
-    try {
-      final raw = await rootBundle.loadString(path);
-      final records = await _parseDrugTextsOffMain([raw]);
-      _engine.registerDrugRecords(records);
-      _loadedJournalGroups.add(group);
-      _allDrugs = _engine.getAllDrugs();
-      refreshActiveDdiWarnings(notify: false);
-      _notify();
-      return true;
-    } on Object catch (e) {
-      appLog('EngineStore._loadJournalGroup($group) failed: $e');
-      return false;
-    }
-  }
-
-  /// Rebuilds derived PK/effect data after the background Journal preload
-  /// finishes. Individual category loads only need to refresh the drug list.
+  /// No-op compatibility shim retained after removing bundled drug assets (§10.9).
   void finishDeferredJournalPreload() {
     _recompute();
     _notify();
   }
 
+  /// Fetches and installs (or updates) a standardized drug library from a
+  /// GitHub repository URL, direct manifest JSON URL, or direct `.zip` URL.
+  Future<InstalledDrugLibrary> installLibraryFromUrl(
+    String rawUrl, {
+    http.Client? client,
+  }) async {
+    final loaded = await DrugLibraryLoader.loadFromUrl(rawUrl, client: client);
+    return installLibrary(loaded);
+  }
+
+  /// Parses and installs (or updates) a drug library from a locally selected
+  /// `.zip` archive or `.json` file.
+  Future<InstalledDrugLibrary> installLibraryFromBytes(
+    String filename,
+    Uint8List bytes,
+  ) async {
+    final loaded = DrugLibraryLoader.parseFromBytes(filename, bytes);
+    return installLibrary(loaded);
+  }
+
+  /// Installs or overwrites an [InstalledDrugLibrary] by its `id`, rebuilds
+  /// the active engine catalog (drugs, DDI, package inserts), and persists to
+  /// the encrypted Drift database.
+  Future<InstalledDrugLibrary> installLibrary(
+    InstalledDrugLibrary library,
+  ) async {
+    final idx = _installedLibraries.indexWhere((l) => l.id == library.id);
+    late final InstalledDrugLibrary saved;
+    if (idx >= 0) {
+      final existing = _installedLibraries[idx];
+      final validNewDatasetIds = {
+        for (final ds in library.datasets) ds.manifest.id,
+      };
+      final preservedEnabled = existing.enabledDatasetIds
+          .where(validNewDatasetIds.contains)
+          .toSet();
+      // Enable any brand-new default-enabled datasets added in the update
+      final existingDatasetIds = {
+        for (final ds in existing.datasets) ds.manifest.id,
+      };
+      for (final ds in library.datasets) {
+        if (!existingDatasetIds.contains(ds.manifest.id) &&
+            ds.manifest.defaultEnabled) {
+          preservedEnabled.add(ds.manifest.id);
+        }
+      }
+      saved = library.copyWith(
+        enabled: existing.enabled,
+        enabledDatasetIds: preservedEnabled.isNotEmpty
+            ? Set.unmodifiable(preservedEnabled)
+            : library.enabledDatasetIds,
+        installedAtMs: existing.installedAtMs,
+        updatedAtMs: DateTime.now().millisecondsSinceEpoch,
+      );
+      _installedLibraries[idx] = saved;
+    } else {
+      saved = library;
+      _installedLibraries.add(saved);
+    }
+
+    _rebuildActiveCatalog();
+    _recompute();
+    _notify();
+    await _persistSlices(drugLibraries: true);
+    return saved;
+  }
+
+  /// Re-fetches an installed URL-backed library from its stored `sourceUrl`.
+  Future<InstalledDrugLibrary> updateLibrary(
+    String libraryId, {
+    http.Client? client,
+  }) async {
+    final idx = _installedLibraries.indexWhere((l) => l.id == libraryId);
+    if (idx < 0) {
+      throw StateError('Drug library "$libraryId" is not installed');
+    }
+    final existing = _installedLibraries[idx];
+    final url = existing.sourceUrl;
+    if (url == null || url.trim().isEmpty) {
+      throw StateError('Drug library "${existing.name}" has no remote URL');
+    }
+    final fresh = await DrugLibraryLoader.loadFromUrl(url, client: client);
+    return installLibrary(fresh);
+  }
+
+  /// Enables or disables an entire installed drug library.
+  Future<void> setLibraryEnabled(String libraryId, bool enabled) async {
+    final idx = _installedLibraries.indexWhere((l) => l.id == libraryId);
+    if (idx < 0) return;
+    if (_installedLibraries[idx].enabled == enabled) return;
+    _installedLibraries[idx] = _installedLibraries[idx].copyWith(
+      enabled: enabled,
+      updatedAtMs: DateTime.now().millisecondsSinceEpoch,
+    );
+    _rebuildActiveCatalog();
+    _recompute();
+    _notify();
+    await _persistSlices(drugLibraries: true);
+  }
+
+  /// Enables or disables a specific dataset inside an installed drug library.
+  Future<void> setLibraryDatasetEnabled(
+    String libraryId,
+    String datasetId,
+    bool enabled,
+  ) async {
+    final idx = _installedLibraries.indexWhere((l) => l.id == libraryId);
+    if (idx < 0) return;
+    final lib = _installedLibraries[idx];
+    final next = Set<String>.of(lib.enabledDatasetIds);
+    final changed = enabled ? next.add(datasetId) : next.remove(datasetId);
+    if (!changed) return;
+    _installedLibraries[idx] = lib.copyWith(
+      enabledDatasetIds: Set.unmodifiable(next),
+      updatedAtMs: DateTime.now().millisecondsSinceEpoch,
+    );
+    _rebuildActiveCatalog();
+    _recompute();
+    _notify();
+    await _persistSlices(drugLibraries: true);
+  }
+
+  /// Permanently removes an installed drug library without deleting user doses.
+  Future<void> deleteLibrary(String libraryId, {bool notify = true}) async {
+    final before = _installedLibraries.length;
+    _installedLibraries.removeWhere((l) => l.id == libraryId);
+    if (_installedLibraries.length == before) return;
+    _rebuildActiveCatalog();
+    if (notify) {
+      _recompute();
+      _notify();
+      await _persistSlices(drugLibraries: true);
+    }
+  }
+
+  /// Legacy compatibility helper importing a flat JSON array as a custom drug
+  /// library (preserving the `custom_set_<slug>_` ID namespace for existing callers).
   Future<int> importCustomDrugSet(String name, String text) async {
     final decoded = jsonDecode(text);
     final rawList = decoded is Map && decoded['drugs'] is List
@@ -123,7 +186,6 @@ mixin _EngineStoreMutationsMixin on _EngineStoreBase {
       throw const FormatException('No valid drugs found');
     }
     final setKey = name.trim().isEmpty ? 'Custom set' : name.trim();
-    await deleteCustomDrugSet(setKey, notify: false);
     final slug = setKey
         .toLowerCase()
         .replaceAll(RegExp(r'[^a-z0-9]+'), '_')
@@ -134,59 +196,75 @@ mixin _EngineStoreMutationsMixin on _EngineStoreBase {
       final rawId = copy['drug_id'].toString();
       copy['drug_id'] =
           'custom_set_${slug.isEmpty ? 'import' : slug}_${rawId.replaceFirst(RegExp(r'^(journal|custom)_'), '')}';
-      prepared.add(copy);
-    }
-    final registered = <Map<String, dynamic>>[];
-    for (final raw in prepared) {
-      final res = EnginePersistence.parseUserDrugSafely(raw);
+      final res = EnginePersistence.parseUserDrugSafely(copy);
       if (res.record != null) {
-        _engine.registerDrugRecord(res.record!);
-        registered.add(res.record!.toRawJson());
+        prepared.add(res.record!.toRawJson());
       }
     }
-    if (registered.isEmpty) {
+    if (prepared.isEmpty) {
       throw const FormatException('No valid drugs found');
     }
-    _customDrugSets[setKey] = registered;
-    _recompute();
-    _notify();
-    await _persistAll();
-    return registered.length;
+    final dsManifest = DrugLibraryDatasetManifest(
+      id: 'default',
+      name: setKey,
+      path: '$setKey.json',
+      kind: 'custom',
+      defaultEnabled: true,
+    );
+    final nowMs = DateTime.now().millisecondsSinceEpoch;
+    final lib = InstalledDrugLibrary(
+      manifest: DrugLibraryManifest(
+        schemaVersion: 1,
+        id: 'legacy-set-${slug.isEmpty ? 'import' : slug}',
+        name: setKey,
+        version: '1.0.0',
+        datasets: [dsManifest],
+      ),
+      sourceKind: DrugLibrarySourceKind.legacySet,
+      enabled: true,
+      enabledDatasetIds: const {'default'},
+      datasets: [
+        LoadedDrugLibraryDataset(
+          manifest: dsManifest,
+          rawDrugs: List.unmodifiable(prepared),
+        ),
+      ],
+      installedAtMs: nowMs,
+      updatedAtMs: nowMs,
+    );
+    await installLibrary(lib);
+    return prepared.length;
   }
 
+  /// Legacy compatibility helper removing a library matching [name] or `id`.
   Future<void> deleteCustomDrugSet(String name, {bool notify = true}) async {
-    final drugs = _customDrugSets.remove(name);
-    if (drugs != null) {
-      for (final raw in drugs) {
-        _engine.removeDrug(raw['drug_id'].toString());
-      }
-    }
-    if (notify) {
-      _recompute();
-      _notify();
-      await _persistAll();
-    }
+    final idx = _installedLibraries.indexWhere(
+      (l) => l.name == name || l.id == name,
+    );
+    if (idx < 0) return;
+    await deleteLibrary(_installedLibraries[idx].id, notify: notify);
   }
 
   Future<void> _persistSlices({
     bool user = false,
     bool doses = false,
     bool customDrugs = false,
-    bool customDrugSets = false,
+    bool drugLibraries = false,
     bool plans = false,
     bool syncFolder = false,
   }) async {
     await EnginePersistence.persistSlices(
       database: _db,
       engine: _engine,
-      customDrugSets: _customDrugSets,
       plans: _plans,
+      userCustomDrugs: _userCustomDrugs.values,
+      drugLibraries: _installedLibraries,
       writeQueue: _writeQueue,
       feelingsJsonProvider: feelingsJsonProvider,
       user: user,
       doses: doses,
       customDrugs: customDrugs,
-      customDrugSetsFlag: customDrugSets,
+      drugLibrariesFlag: drugLibraries,
       plansFlag: plans,
       syncFolder: syncFolder,
       onError: onPersistenceError,
@@ -197,7 +275,7 @@ mixin _EngineStoreMutationsMixin on _EngineStoreBase {
     user: true,
     doses: true,
     customDrugs: true,
-    customDrugSets: true,
+    drugLibraries: true,
     plans: true,
     syncFolder: true,
   );
@@ -215,6 +293,7 @@ mixin _EngineStoreMutationsMixin on _EngineStoreBase {
 
   Future<DrugRecord> addDrug(Map<String, dynamic> rawDrug) async {
     final rec = _engine.registerDrug(rawDrug);
+    _userCustomDrugs[rec.drugId] = rec;
     _recompute(dirtyGroups: {resolveDrugGroupId(rec)});
     _notify();
     unawaited(_persistSlices(customDrugs: true, syncFolder: true));
@@ -223,6 +302,7 @@ mixin _EngineStoreMutationsMixin on _EngineStoreBase {
 
   Future<void> deleteDrug(String drugId) async {
     final prevGroup = _dirtyGroupSetForDrug(drugId);
+    _userCustomDrugs.remove(drugId);
     _engine.removeDrug(drugId);
     _recompute(dirtyGroups: prevGroup);
     _notify();
@@ -500,6 +580,7 @@ mixin _EngineStoreMutationsMixin on _EngineStoreBase {
           engine: _engine,
           plans: _plans,
           includeExtras: true,
+          userCustomDrugs: _userCustomDrugs.values,
           extraSections: extraSections,
         ),
       );
@@ -513,6 +594,7 @@ mixin _EngineStoreMutationsMixin on _EngineStoreBase {
       engine: _engine,
       plans: _plans,
       includeExtras: true,
+      userCustomDrugs: _userCustomDrugs.values,
       extraSections: extraSections,
     ),
   );
@@ -541,6 +623,7 @@ mixin _EngineStoreMutationsMixin on _EngineStoreBase {
       for (final raw in data['customDrugs'] as List) {
         final res = EnginePersistence.parseUserDrugSafely(raw);
         if (res.record != null) {
+          _userCustomDrugs[res.record!.drugId] = res.record!;
           _engine.registerDrugRecord(res.record!);
           drugsImported++;
           if (res.repaired) repairedDrugs++;

@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 enum NotificationPermissionState { unsupported, prompt, granted, denied }
 
 class PickedTextFile {
@@ -5,6 +7,13 @@ class PickedTextFile {
 
   final String name;
   final String content;
+}
+
+class PickedBinaryFile {
+  const PickedBinaryFile({required this.name, required this.bytes});
+
+  final String name;
+  final Uint8List bytes;
 }
 
 class ScheduledReminderPayload {
