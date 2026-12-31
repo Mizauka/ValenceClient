@@ -126,11 +126,11 @@ void main() {
       expect(cpa.displayUnit, 'ng/mL');
       expect(cpa.modelType, ModelType.biExponential);
 
-      expect(journalDrugs.length, greaterThanOrEqualTo(3000));
-      final bdo = normalizeDrugRecord(
-        Map<String, dynamic>.from(journalDrugs.firstWhere((d) => (d as Map)['drug_id'] == 'journal_1_4_butanediol') as Map),
+      expect(journalDrugs.length, greaterThanOrEqualTo(350));
+      final gbl = normalizeDrugRecord(
+        Map<String, dynamic>.from(journalDrugs.firstWhere((d) => (d as Map)['drug_id'] == 'journal_gbl') as Map),
       );
-      expect(bdo.parameters['density_g_per_ml'], 1.017);
+      expect(gbl.parameters['density_g_per_ml'], 1.12);
 
       final alc = normalizeDrugRecord(
         Map<String, dynamic>.from(journalDrugs.firstWhere((d) => (d as Map)['drug_id'] == 'journal_alcohol') as Map),

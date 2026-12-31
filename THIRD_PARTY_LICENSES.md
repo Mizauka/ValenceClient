@@ -1,6 +1,6 @@
 # Third-Party Licenses & Notices
 
-This application (`ValanceFlutter`) is licensed under the GNU General Public License v3.0 (`LICENSE`), and bundles pharmacological datasets under CC BY-SA 4.0 (`LICENSE-DATA`).
+This application (`ValenceClient`) is licensed under the GNU General Public License v3.0 (`LICENSE`). The client ships with no built-in drug datasets by default; optional external pharmacological datasets from `ValenceDrugDataList` are licensed under CC BY-SA 4.0 (`LICENSE-DATA`).
 
 It incorporates or depends on the following MIT-licensed open-source projects, whose copyright notices and permission notices are preserved below.
 

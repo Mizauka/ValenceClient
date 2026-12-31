@@ -578,7 +578,7 @@ final TvpMessages kTvpZhCn = TvpMessages(
       'sc_k1_scale': '皮下注射释放缩放',
       'iv_bolus': '静脉推注瞬时给药',
       'widmark_r': 'Widmark 分布因子 r (L/kg)',
-      'widmark_vmax_mg_dl_h': '零级消除 Vmax (mg/dL/h)',
+      'widmark_vmax_mg_dl_h': '饱和消除 Vmax (mg/dL/h)',
       'widmark_km_mg_dl': '米氏常数 Km (mg/dL)',
       'common_dose_mg': '常规参考剂量 (mg)',
       'density_g_per_ml': '液体密度 (g/mL)',
@@ -621,7 +621,7 @@ final TvpMessages kTvpZhCn = TvpMessages(
     phaseTotal: '总时长 Total',
     sourceTitle: '数据来源与模型参考：',
     sourceHrt: '参考 hrt.mahiro.uk 与 Transfeminine Science 药代动力学公开模型参数。',
-    sourceJournal: '参考 Oyama Journal (journal.mahiro.uk) 收录条目及 PsychonautWiki / TripSit / Wikipedia / Wikidata 上游公开药理数据；服用后将同时展示血药浓度代谢 (PK) 曲线与主观药效感知曲线。',
+    sourceJournal: '参考 Oyama Journal (odyama.top) 收录条目及 PsychonautWiki / TripSit / Wikipedia / Wikidata 上游公开药理数据；服用后将同时展示血药浓度代谢 (PK) 曲线与主观药效感知曲线。',
     sourceCustomWithEffect:
         '用户自定义物质参数；已标注 journal 标签，服用后将同时展示血药浓度代谢曲线与主观药效感知曲线。',
     sourceCustomPkOnly: '用户自定义物质参数；服用后绘制药代血药浓度曲线。',
@@ -717,11 +717,11 @@ final TvpMessages kTvpZhCn = TvpMessages(
       ),
       CreditEntryText(
         id: 'journal',
-        title: 'Oyama Journal (journal.mahiro.uk)',
+        title: 'Oyama Journal (odyama.top)',
         subtitle: '精神活性与内分泌物质索引、时间轴与药效曲线参考',
-        url: 'https://journal.mahiro.uk/',
-        description: '参考其 3,041 种物质的索引、中文译名、常见别名、给药途径与主观效应时间轴（Onset / Comeup / Peak / Offset / After-effects），并复现其分段三次 Bézier「主观药效感知曲线」及 Widmark 乙醇零级消除计算参考。',
-        tags: ['3,041 物质', '主观药效曲线', 'Widmark 模型'],
+        url: 'https://odyama.top/',
+        description: '参考其上游物质索引、中文译名、常见别名、给药途径与主观效应时间轴（Onset / Comeup / Peak / Offset / After-effects），并复现其分段三次 Bézier「主观药效感知曲线」及 Widmark / Michaelis-Menten 乙醇饱和消除参考。',
+        tags: ['物质索引', '主观药效曲线', 'Widmark / MM'],
       ),
       CreditEntryText(
         id: 'tfs',

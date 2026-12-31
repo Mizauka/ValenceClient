@@ -32,27 +32,31 @@ Everything runs on your own device. No account, no analytics, no server.
 
 - One-compartment Bateman absorption, exact two-compartment eigenvalues, and a
   three-compartment depot cascade with repeated-root (confluent) limits.
-- Routes: oral, sublingual (four hold-time tiers), transdermal gel (three
-  application sites), patches (zero-order with a first-order fallback), IM
-  depot with fast/slow fractions, IV bolus, and Widmark alcohol elimination.
-- Per-substance molecular weight, salt/ester equivalence, route-specific
-  parameters, and allometric body-weight scaling.
+- Routes: oral, sublingual (four hold-time tiers where declared), transdermal
+  gel (three application sites where declared), patches (zero-order with a
+  first-order fallback), IM depot with fast/slow fractions, IV bolus, and
+  Widmark + Michaelis-Menten saturable alcohol elimination.
+- Per-substance molecular weight, ester/salt equivalence, route-specific
+  parameters, and allometric body-weight scaling (applied when declared by the
+  dataset).
 - Every dose event is pre-compiled into a time → amount function; a full
   multi-year history is re-simulated on edit in one pass.
 
 ### Calibrate
 
-- Ratio calibration and an OU–Kalman model with RTS backward smoothing.
-- Confidence bands (68 % / 95 %) overlaid on the simulated curve, with measured
-  lab values as anchors.
+- Ratio calibration (point estimate) and an OU–Kalman model with RTS backward
+  smoothing.
+- Confidence bands (68 % / 95 % for OU–Kalman) overlaid on the simulated curve,
+  with measured lab values as anchors.
 - Calibration is per substance group, so a lab for one ester informs its whole
   family.
 
 ### Understand
 
-- 96 drug–drug interaction rules across 21 substance classes. Every rule carries
-  its `sources` and a `reviewed_at` date; only classes from enabled journal
-  groups are shown.
+- 101 drug–drug interaction rules across 21 substance classes (97 active alert
+  rules including critical intra-class warnings, plus 4 `lowRisk` lookup-only
+  reference notes). Every rule carries its `sources` and a `reviewed_at` date;
+  only classes from enabled journal groups are shown.
 - Dose tiers (light / common / strong / danger), 24-hour cumulative dose load,
   and a high-risk guard on the dose form.
 - Receptor-tolerance ODE (`dR/dt = kRec·(1−R) − kDown·S·R`) with recovery
@@ -235,7 +239,7 @@ Model and data lineage, with thanks:
   Wikidata — substance data upstream of the journal dataset.
 - [Transfeminine Science](https://transfemscience.org/),
   [hrt.mahiro.uk](https://hrt.mahiro.uk/) and
-  [Oyama Journal](https://journal.mahiro.uk/) — clinical and PK references.
+  [Oyama Journal](https://odyama.top/) — clinical and PK references.
 
 The app is not affiliated with any of the projects above.
 
