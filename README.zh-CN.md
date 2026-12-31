@@ -42,8 +42,8 @@
 
 ### 理解
 
-- 21 个物质类别、101 条药物相互作用规则（97 条运行时主动告警含关键类内相互作用，
-  另 4 条 `lowRisk` 仅在查询表展示）。每条规则都带 `sources` 与 `reviewed_at`；
+- 24 个物质类别、122 条药物相互作用规则（117 条运行时主动告警含关键类内相互作用，
+  另 5 条 `lowRisk` 仅在查询表展示）。每条规则都带 `sources` 与 `reviewed_at`；
   只展示你已启用分类中的类别。
 - 剂量分级（轻 / 常用 / 强 / 危险）、24 小时累计剂量负荷，以及给药表单上的高危
   拦截。
@@ -76,7 +76,7 @@
 ```
 valence_app                    本仓库（GPL-3.0）
 ├── valance_ui                 设计系统、图表外壳、手势（MIT）
-├── valence_pkpd               PK/PD、DDI、校准、耐受（MIT）
+├── valence_pkpd               PK/PD、DDI、校准、耐受（GPL-3.0）
 └── valence_drug_data_list     契约测试夹具与标准外部药物库示范仓（代码 MIT，数据 CC BY-SA）
         └── 通过契约测试与 valence_pkpd 对齐
 ```
@@ -238,6 +238,6 @@ Journal 分组支持**按数据集选择性开启**，高风险分组带有单�
 
 - **应用代码** —— GNU GPL v3.0，见 [`LICENSE`](LICENSE)。
 - **参考数据集** —— CC BY-SA 4.0，见 [`LICENSE-DATA`](LICENSE-DATA)。
-- **生态包** —— MIT（`valance_ui`、`valence_pkpd`，以及
+- **生态包** —— GPL-3.0（`valence_pkpd`）；MIT（`valance_ui`，以及
   `valence_drug_data_list` 的代码）。
 - **第三方声明** —— [`THIRD_PARTY_LICENSES.md`](THIRD_PARTY_LICENSES.md)。

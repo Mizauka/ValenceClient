@@ -337,6 +337,7 @@ class RightPanelMessages {
     required this.modelOuKalman,
     required this.descOuKalman,
     required this.descRatio,
+    required this.noUncertaintyBandNotice,
     required this.hrtTargetTitle,
     required this.hrtTargetReset,
     required this.hrtModeNone,
@@ -386,6 +387,7 @@ class RightPanelMessages {
   final String modelOuKalman;
   final String descOuKalman;
   final String descRatio;
+  final String noUncertaintyBandNotice;
   final String hrtTargetTitle;
   final String hrtTargetReset;
   final String hrtModeNone;

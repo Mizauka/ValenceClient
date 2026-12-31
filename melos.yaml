@@ -1,6 +1,6 @@
 name: valence_workspace
 
-# Local multi-repo workspace linking ValanceFlutter with its three sibling
+# Local multi-repo workspace linking ValenceClient with its three sibling
 # packages (../ValanceUIFlutter, ../ValencePKPD, ../ValenceDrugDataList).
 # Run `melos bootstrap` for local path development and `./scripts/bump.sh` (or
 # `.\scripts\bump.ps1`) to switch to tagged Git refs before tagging a release.
@@ -34,7 +34,7 @@ scripts:
       cd ../ValanceUIFlutter && flutter test $(find test -name '*_test.dart' ! -name 'valance_ui_gallery_golden_test.dart' | sort)
 
   test:app:
-    description: Run ValanceFlutter app, i18n guard, and cross-package contract tests.
+    description: Run ValenceClient app, i18n guard, and cross-package contract tests.
     exec: flutter test
     packageFilters:
       scope: valence_app

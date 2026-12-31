@@ -206,6 +206,7 @@ final TvpMessages kTvpEn = TvpMessages(
     modelOuKalman: 'OU-Kalman',
     descOuKalman: 'OU-Kalman filter + RTS smoother generating 68% & 95% confidence bands.',
     descRatio: 'Piecewise linear scaling from measured vs predicted ratio for sparse labs.',
+    noUncertaintyBandNotice: 'Point estimate only — no uncertainty band is available for this calibration, so no confidence interval is drawn.',
     hrtTargetTitle: 'HRT Target',
     hrtTargetReset: 'Reset',
     hrtModeNone: 'None',
