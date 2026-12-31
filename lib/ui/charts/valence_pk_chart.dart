@@ -654,12 +654,13 @@ class _ValencePkChartState extends State<ValencePkChart> {
             : (lab.groupId.trim().toLowerCase() == r.drugName.toLowerCase() ||
                   lab.groupId.trim().toLowerCase() == r.groupId.toLowerCase());
         if (!match) continue;
-        final nativeVal = convertConcentration(
+        final nativeVal = tryConvertConcentration(
           lab.concValue,
           lab.unit,
           r.displayUnit,
           r.molecularWeight,
         );
+        if (nativeVal == null) continue;
         matchedLabs.add(
           PkPreparedLabDot(id: lab.id, timeH: lab.timeH, value: nativeVal * f),
         );
@@ -756,7 +757,8 @@ class _ValencePkChartState extends State<ValencePkChart> {
     final m = matched;
     final msg = ctrl.messages.rightPanel;
     double conv(double v) =>
-        convertConcentration(v, target.unit, m.unit, m.molecularWeight);
+        tryConvertConcentration(v, target.unit, m.unit, m.molecularWeight) ??
+        0.0;
     final b = target.bands;
     return [
       PkHrtBandRect(

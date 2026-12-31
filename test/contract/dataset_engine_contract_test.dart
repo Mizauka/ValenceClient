@@ -9,12 +9,13 @@ import '../support/drug_data_test_loader.dart';
 void main() {
   group('Cross-Package Contract: ValencePKPD × ValenceDrugDataList', () {
     test(
-      'strict DrugRecord.fromRawJson parses all 8 drug datasets with valid PK bounds and zero silent fallbacks',
+      'strict DrugRecord.fromRawJson parses all 7 curated drug datasets with valid PK bounds and zero silent fallbacks',
       () {
         final allAssetPaths = [
           ...ValenceDrugAssets.coreDrugAssets,
           ...ValenceDrugAssets.journalAssetsByGroupId.values,
         ];
+        expect(allAssetPaths.length, equals(7));
 
         final seenIds = <String>{};
         final recordsByModel = <ModelType, DrugRecord>{};
@@ -84,7 +85,8 @@ void main() {
           }
         }
 
-        expect(totalParsed, greaterThanOrEqualTo(2900));
+        // Standard RC-free catalog (§10.9): 586 curated drugs across 7 datasets
+        expect(totalParsed, greaterThanOrEqualTo(550));
 
         // Simulate one representative dose for every ModelType in the catalog
         for (final entry in recordsByModel.entries) {
@@ -109,7 +111,8 @@ void main() {
             expect(
               out,
               isNotEmpty,
-              reason: 'Simulation produced no curve for ${drug.drugId} (${entry.key})',
+              reason:
+                  'Simulation produced no curve for ${drug.drugId} (${entry.key})',
             );
             expect(
               out.first.concentrations.every((c) => c.isFinite && c >= 0),
@@ -122,7 +125,7 @@ void main() {
     );
 
     test(
-      'DDI JSON datasets are the sole SSOT, parse strictly, and cover every ddi_class referenced across all 8 drug files',
+      'DDI JSON datasets are the sole SSOT, parse strictly, and cover every ddi_class referenced across all 7 drug files',
       () {
         // Confirm PKPD engine ships ZERO hardcoded DDI rules
         expect(DdiConfig.empty.isEmpty, isTrue);
@@ -170,7 +173,7 @@ void main() {
     );
 
     test(
-      'data-driven dosage_tiers and lazy package insert shards parse cleanly across all 8 datasets',
+      'data-driven dosage_tiers and lazy package insert shards parse cleanly across all 7 datasets',
       () {
         var dataTieredCount = 0;
         final byId = <String, DrugRecord>{};
@@ -193,7 +196,7 @@ void main() {
             }
           }
         }
-        expect(dataTieredCount, greaterThan(750));
+        expect(dataTieredCount, greaterThan(150));
 
         // Spot-check calibrated HRT, OTC, and psychiatric clinical tiers
         expect(getDosageTiers(byId['hrt_e2'], 'oral')?.common, 2);
@@ -210,7 +213,7 @@ void main() {
           DoseSeverityTier.common,
         );
 
-        // Verify all 8 insert shards parse into non-empty DrugPackageInsert records
+        // Verify all 7 insert shards parse into non-empty DrugPackageInsert records
         var totalInserts = 0;
         for (final assetPath in ValenceDrugAssets.insertAssetsByShard.values) {
           final map = decodeDrugDataSync(assetPath) as Map<String, dynamic>;
@@ -223,7 +226,96 @@ void main() {
             totalInserts++;
           }
         }
-        expect(totalInserts, greaterThan(1000));
+        expect(totalInserts, greaterThan(450));
+      },
+    );
+
+    test(
+      '§30.10 ddi_washout_h and §30.11 active_metabolite parse strictly and simulate cleanly',
+      () {
+        final byId = <String, DrugRecord>{};
+        var washoutCount = 0;
+        var metaboliteCount = 0;
+
+        for (final assetPath in [
+          ...ValenceDrugAssets.coreDrugAssets,
+          ...ValenceDrugAssets.journalAssetsByGroupId.values,
+        ]) {
+          for (final raw in loadDrugDataListSync(assetPath)) {
+            final rec = DrugRecord.fromRawJson(
+              Map<String, dynamic>.from(raw as Map),
+            );
+            byId[rec.drugId] = rec;
+            if (rec.ddiWashoutH != null) {
+              expect(rec.ddiWashoutH!, greaterThan(0));
+              washoutCount++;
+            }
+            if (rec.activeMetabolite != null) {
+              final met = rec.activeMetabolite!;
+              expect(met.name, isNotEmpty);
+              expect(met.formationFrac, inExclusiveRange(0.0, 1.000001));
+              expect(met.halfLife, greaterThan(0));
+              expect(met.volumeOfDistribution, greaterThan(0));
+              metaboliteCount++;
+            }
+          }
+        }
+
+        expect(washoutCount, greaterThanOrEqualTo(6));
+        expect(metaboliteCount, greaterThanOrEqualTo(5));
+
+        expect(byId['journal_fluoxetine']?.ddiWashoutH, 840.0);
+        expect(byId['journal_phenelzine']?.ddiWashoutH, 336.0);
+        expect(byId['journal_moclobemide']?.ddiWashoutH, 24.0);
+        expect(
+          byId['journal_fluoxetine']?.activeMetabolite?.name,
+          'Norfluoxetine',
+        );
+        expect(
+          byId['journal_venlafaxine']?.activeMetabolite?.name,
+          'O-Desmethylvenlafaxine',
+        );
+        expect(
+          byId['journal_risperidone']?.activeMetabolite?.name,
+          '9-Hydroxyrisperidone',
+        );
+        expect(
+          byId['journal_diazepam']?.activeMetabolite?.name,
+          'Nordiazepam',
+        );
+        expect(
+          byId['journal_dextromethorphan']?.activeMetabolite?.name,
+          'Dextrorphan',
+        );
+
+        // Simulate Fluoxetine + Norfluoxetine active metabolite cascade end-to-end
+        final fluox = byId['journal_fluoxetine']!;
+        final out = simulatePk(
+          doses: const [
+            DoseRecord(
+              doseId: 'contract-fluox',
+              drugId: 'journal_fluoxetine',
+              doseAmount: 20.0,
+              timestamp: 500000.0,
+              route: 'oral',
+            ),
+          ],
+          drugsById: {fluox.drugId: fluox},
+          weightKg: 60.0,
+        );
+        expect(out, isNotEmpty);
+        expect(
+          out.first.concentrations.every((c) => c.isFinite && c >= 0),
+          isTrue,
+        );
+        // Active metabolite Norfluoxetine (t1/2 ~200h) keeps plasma moiety active past 10 days
+        final atDay10 = interpolateConcentration(
+          out.first.timeH,
+          out.first.concentrations,
+          500000.0 + 240.0,
+        );
+        expect(atDay10, isNotNull);
+        expect(atDay10!, greaterThan(0));
       },
     );
   });

@@ -333,11 +333,22 @@ class _MobileVerticalTimelineHomeState
                       scale.panePad,
                       0,
                     ),
-                    child: ActiveDdiAlertPanel(
-                      warnings: activeDdi,
-                      allDrugs: ctrl.engine.allDrugs,
-                      loc: loc,
-                      msg: msg,
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(
+                        maxHeight: math.min(
+                          168.0,
+                          MediaQuery.sizeOf(context).height * 0.20,
+                        ),
+                      ),
+                      child: SingleChildScrollView(
+                        primary: false,
+                        child: ActiveDdiAlertPanel(
+                          warnings: activeDdi,
+                          allDrugs: ctrl.engine.allDrugs,
+                          loc: loc,
+                          msg: msg,
+                        ),
+                      ),
                     ),
                   ),
                 // Main bidirectional timeline area (horizontal axis + scrollable canvas),
@@ -364,6 +375,10 @@ class _MobileVerticalTimelineHomeState
                                 viewportConstraints.maxHeight.isFinite
                                 ? viewportConstraints.maxHeight
                                 : MediaQuery.sizeOf(context).height * 0.65;
+                            final actualUnobstructedH = math.max(
+                              0.0,
+                              totalViewportH - _axisBarHeight - bottomInnerPad,
+                            );
                             final scrollViewportH = math.max(
                               220.0,
                               totalViewportH - _axisBarHeight,
@@ -572,14 +587,14 @@ class _MobileVerticalTimelineHomeState
                         final hasBottomCards = bottomCardsH > 0.0;
                         final bottomAvoidY = hasBottomCards
                             ? math.max(
-                                topAvoidY + 60.0,
-                                unobstructedH -
+                                topAvoidY,
+                                actualUnobstructedH -
                                     bottomCardsH -
                                     _floatingAvoidGap,
                               )
                             : math.max(
-                                topAvoidY + 60.0,
-                                unobstructedH - _floatingAvoidGap,
+                                topAvoidY,
+                                actualUnobstructedH - _floatingAvoidGap,
                               );
 
                         final viewLineY = unobstructedH * 0.5;

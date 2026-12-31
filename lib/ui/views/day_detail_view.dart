@@ -308,7 +308,7 @@ class DayDetailView extends StatelessWidget {
           doses: doseRecords,
           resolveDrug: ctrl.engine.getDrug,
           referenceTimeH: hereH,
-          pkResults: ctrl.engine.rawResults,
+          pkResults: ctrl.engine.calibratedPkResults,
           effectSeries: ctrl.engine.effectSeries,
           weightKg: ctrl.engine.weight,
           upToTimeH: dayEndH,

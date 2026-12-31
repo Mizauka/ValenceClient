@@ -317,6 +317,22 @@ class _ToleranceDetailViewState extends State<ToleranceDetailView> {
                   ),
                 ),
               ),
+              if (ctrl.engine.isDrugLabCalibrated(
+                state.drugId,
+                groupId: state.groupId,
+              )) ...[
+                VlPillBadge(
+                  label: ctrl.messages.clinical.labCalibratedPdBadge,
+                  backgroundColor: t.secondary.soft,
+                  textColor: t.secondary.text,
+                  fontSize: scale.fontXs,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 7,
+                    vertical: 2,
+                  ),
+                ),
+                const SizedBox(width: 6),
+              ],
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                 color: state.isActive ? t.primary.soft : t.bgActivity,

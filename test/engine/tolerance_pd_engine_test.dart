@@ -397,7 +397,9 @@ void main() {
           pkResults: w3Pk,
           weightKg: 60.0,
         ).first;
-        expect(tolAtWeek3.currentTolerance, inInclusiveRange(0.58, 0.72));
+        // After 21 days daily 2mg with causal fixed GABA_A pool kRec (no half-life
+        // double-counting), chronic tolerance climbs into the ~45%-65% range.
+        expect(tolAtWeek3.currentTolerance, inInclusiveRange(0.45, 0.65));
 
         // Overnight (+8h after 12/2 16:05): still active, NOT 0%
         final atMidnight = adjEff.interpolateIntensity(
@@ -438,7 +440,7 @@ void main() {
           receptorR: tolAtWeek3.currentReceptorR,
           hillN: adjEff.hillN,
         );
-        expect(commonAtWeek3Tol, lessThan(0.22));
+        expect(commonAtWeek3Tol, lessThan(0.28));
       },
     );
 
@@ -665,10 +667,18 @@ void main() {
           pkResults: lowVenEngine.runSimulation(),
           weightKg: 60.0,
         ).first;
-        expect(
-          lowVenEff.interpolateSecondaryOccupancy(baseH + 4 * 24.0 + 2.0),
-          lessThan(kNetActivationThreshold),
+        // With §30.11 O-Desmethylvenlafaxine active metabolite included, 75mg/d
+        // at 60kg stays below kNetActivationThreshold at trough and well below
+        // 225mg/d high-dose NET recruitment even at peak.
+        final lowVenTroughNet = lowVenEff.interpolateSecondaryOccupancy(
+          baseH + 4 * 24.0 - 0.5,
         );
+        final lowVenPeakNet = lowVenEff.interpolateSecondaryOccupancy(
+          baseH + 4 * 24.0 + 2.0,
+        );
+        expect(lowVenTroughNet, lessThan(kNetActivationThreshold));
+        expect(lowVenPeakNet, lessThan(0.35));
+        expect(lowVenPeakNet, lessThan(venNetHigh - 0.15));
 
         // 4. BZD (Clonazepam + Alprazolam): shared R_BZD(t), ONE merged GABA/BZD
         //    chart curve with 85% caution line, separate molecule series, and

@@ -587,6 +587,7 @@ class _ValenceEffectChartState extends State<ValenceEffectChart> {
     if (s.isMergedTarget) {
       return switch (s.targetGroup) {
         PdTargetGroup.sert => const Color(0xFF0D9488),
+        PdTargetGroup.net => const Color(0xFF0284C7),
         PdTargetGroup.gabaBzd => const Color(0xFF4F46E5),
         PdTargetGroup.d2 => const Color(0xFF7C3AED),
         PdTargetGroup.nmda => const Color(0xFF059669),
@@ -704,8 +705,8 @@ class _ValenceEffectChartState extends State<ValenceEffectChart> {
         }
       }
       if (occ == null) return const [];
-      final low = occ.therapeuticLow!.clamp(0.15, 0.78);
-      final high = occ.therapeuticHigh!.clamp(low + 0.10, 0.92);
+      final low = occ.therapeuticLow!.clamp(0.15, 0.85);
+      final high = occ.therapeuticHigh!.clamp(low + 0.08, 0.98);
       return [
         EffectBandRect(
           label: msg.bandLow,
