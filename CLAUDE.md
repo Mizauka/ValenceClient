@@ -65,6 +65,7 @@ flutter test --update-goldens --run-skipped test/visual_snapshots_test.dart
 | 主题 | 路径 | 什么时候读 |
 | --- | --- | --- |
 | 任务台账 | `.agents/rules/plan.md` | 新增任务、改状态之前 |
+| PK/PD 演进清单 | `plan/pkpd_todo.md` | 改 PK/PD 模型、校准、DDI、工具公式或 `valence_pkpd` 集成之前 |
 | 多语言 | `.agents/rules/i18n.md` | 加文案、改用户可见字符串之前 |
 | 依赖与发版 | `.agents/rules/dependencies.md` | 改 `pubspec.yaml`、升级三个包、发 tag 之前 |
 | 分层与测试 | `.agents/rules/architecture.md` | 新增目录、挪文件、加测试之前 |

@@ -233,6 +233,7 @@ abstract class _EngineStoreBase extends ChangeNotifier {
   }) => buildPharmacologicalSnapshotAt(
     epochH: epochH,
     pkResults: _rawResults,
+    calibratedPkResults: _calibratedPkResults,
     calibrationBands: _calibrationBands,
     effectSeries: _effectSeries,
     toleranceStates: _toleranceStates,

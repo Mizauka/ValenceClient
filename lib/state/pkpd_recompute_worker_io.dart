@@ -49,8 +49,9 @@ void _pkpdWorkerEntrypoint(SendPort mainSendPort) {
 /// Persistent native background [Isolate] executing [runPkpdRecomputePipeline]
 /// off the Flutter UI thread.
 ///
-/// Lazily spawns one long-lived worker isolate on first [compute] call, routes
-/// tagged responses back by monotonic `generation`, recovers automatically if
+/// Lazily spawns one long-lived worker isolate on first [compute] call, uses
+/// single-in-flight + 1-slot latest-waiting conflation so burst updates never
+/// pile up stale work inside the isolate mailbox, recovers automatically if
 /// the isolate exits unexpectedly, and terminates cleanly on [dispose].
 class PkpdRecomputeWorker {
   Isolate? _isolate;
@@ -59,11 +60,18 @@ class PkpdRecomputeWorker {
   ReceivePort? _errorPort;
   SendPort? _workerSendPort;
   Future<SendPort>? _starting;
+  bool _pumpWaitingForStart = false;
   bool _disposed = false;
-  final Map<int, Completer<PkpdRecomputeResponse>> _pending = {};
+
+  int? _inFlightGeneration;
+  Completer<PkpdRecomputeResponse>? _inFlightCompleter;
+  PkpdRecomputeRequest? _queuedRequest;
+  Completer<PkpdRecomputeResponse>? _queuedCompleter;
+  int _dispatchedCount = 0;
 
   bool get isRunning => _isolate != null && !_disposed;
   bool get isDisposed => _disposed;
+  int get dispatchedCount => _dispatchedCount;
 
   Future<SendPort> _ensureStarted() {
     if (_disposed) {
@@ -98,16 +106,26 @@ class PkpdRecomputeWorker {
         return;
       }
       if (message is PkpdRecomputeResponse) {
-        final completer = _pending.remove(message.generation);
-        if (completer != null && !completer.isCompleted) {
-          completer.complete(message);
+        if (message.generation == _inFlightGeneration) {
+          final completer = _inFlightCompleter;
+          _inFlightGeneration = null;
+          _inFlightCompleter = null;
+          if (completer != null && !completer.isCompleted) {
+            completer.complete(message);
+          }
+          _pumpQueue();
         }
         return;
       }
       if (message is _WorkerErrorPayload) {
-        final completer = _pending.remove(message.generation);
-        if (completer != null && !completer.isCompleted) {
-          completer.completeError(StateError(message.message));
+        if (message.generation == _inFlightGeneration) {
+          final completer = _inFlightCompleter;
+          _inFlightGeneration = null;
+          _inFlightCompleter = null;
+          if (completer != null && !completer.isCompleted) {
+            completer.completeError(StateError(message.message));
+          }
+          _pumpQueue();
         }
       }
     });
@@ -154,10 +172,51 @@ class PkpdRecomputeWorker {
     return startFuture;
   }
 
+  void _pumpQueue() {
+    if (_disposed || _inFlightGeneration != null || _queuedRequest == null) {
+      return;
+    }
+    final sendPort = _workerSendPort;
+    if (sendPort == null) {
+      if (_pumpWaitingForStart) return;
+      _pumpWaitingForStart = true;
+      _ensureStarted().then(
+        (_) {
+          _pumpWaitingForStart = false;
+          _pumpQueue();
+        },
+        onError: (Object error, StackTrace st) {
+          _pumpWaitingForStart = false;
+          _failQueued(error, st);
+        },
+      );
+      return;
+    }
+
+    final req = _queuedRequest!;
+    final completer = _queuedCompleter!;
+    _queuedRequest = null;
+    _queuedCompleter = null;
+    _inFlightGeneration = req.generation;
+    _inFlightCompleter = completer;
+    _dispatchedCount += 1;
+    sendPort.send(req);
+  }
+
+  void _failQueued(Object error, [StackTrace? st]) {
+    final queued = _queuedCompleter;
+    _queuedRequest = null;
+    _queuedCompleter = null;
+    if (queued != null && !queued.isCompleted) {
+      queued.completeError(error, st);
+    }
+  }
+
   void _resetAfterCrash(Object error) {
     _isolate = null;
     _workerSendPort = null;
     _starting = null;
+    _pumpWaitingForStart = false;
     _receivePort?.close();
     _receivePort = null;
     _exitPort?.close();
@@ -165,36 +224,36 @@ class PkpdRecomputeWorker {
     _errorPort?.close();
     _errorPort = null;
 
-    if (_pending.isNotEmpty) {
-      final snapshot = List<Completer<PkpdRecomputeResponse>>.of(
-        _pending.values,
-      );
-      _pending.clear();
-      for (final c in snapshot) {
-        if (!c.isCompleted) {
-          c.completeError(error);
-        }
-      }
+    final inFlight = _inFlightCompleter;
+    _inFlightGeneration = null;
+    _inFlightCompleter = null;
+    if (inFlight != null && !inFlight.isCompleted) {
+      inFlight.completeError(error);
     }
+    _failQueued(error);
   }
 
-  Future<PkpdRecomputeResponse> compute(PkpdRecomputeRequest request) async {
+  Future<PkpdRecomputeResponse> compute(PkpdRecomputeRequest request) {
     if (_disposed) {
-      throw const PkpdWorkerCancelledException();
-    }
-    final sendPort = await _ensureStarted();
-    if (_disposed) {
-      throw const PkpdWorkerCancelledException();
+      return Future<PkpdRecomputeResponse>.error(
+        const PkpdWorkerCancelledException(),
+      );
     }
     final completer = Completer<PkpdRecomputeResponse>();
-    _pending[request.generation] = completer;
-    sendPort.send(request);
+    final superseded = _queuedCompleter;
+    _queuedRequest = request;
+    _queuedCompleter = completer;
+    if (superseded != null && !superseded.isCompleted) {
+      superseded.completeError(const PkpdWorkerCancelledException());
+    }
+    _pumpQueue();
     return completer.future;
   }
 
   void dispose() {
     if (_disposed) return;
     _disposed = true;
+    _pumpWaitingForStart = false;
     try {
       _workerSendPort?.send(null);
     } on Object catch (_) {}
@@ -209,16 +268,12 @@ class PkpdRecomputeWorker {
     _errorPort?.close();
     _errorPort = null;
 
-    if (_pending.isNotEmpty) {
-      final snapshot = List<Completer<PkpdRecomputeResponse>>.of(
-        _pending.values,
-      );
-      _pending.clear();
-      for (final c in snapshot) {
-        if (!c.isCompleted) {
-          c.completeError(const PkpdWorkerCancelledException());
-        }
-      }
+    final inFlight = _inFlightCompleter;
+    _inFlightGeneration = null;
+    _inFlightCompleter = null;
+    if (inFlight != null && !inFlight.isCompleted) {
+      inFlight.completeError(const PkpdWorkerCancelledException());
     }
+    _failQueued(const PkpdWorkerCancelledException());
   }
 }

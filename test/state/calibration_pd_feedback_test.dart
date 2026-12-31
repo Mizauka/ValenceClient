@@ -276,6 +276,13 @@ void main() {
           store.activeDdiWarnings.any((w) => w.severity == DdiSeverity.danger),
           isTrue,
         );
+
+        // Snapshot DDI warnings must stay aligned with EngineStore calibrated PK pipeline
+        final snap = store.snapshotAt(nowH);
+        expect(
+          snap.activeDdiWarnings.map((w) => w.id).toList(),
+          equals(store.activeDdiWarnings.map((w) => w.id).toList()),
+        );
       },
     );
   });

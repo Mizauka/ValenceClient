@@ -19,7 +19,7 @@ dependencies:
   valence_pkpd:
     git:
       url: https://github.com/Mizauka/ValencePKPD.git
-      ref: v0.3.0-alpha.1
+      ref: v0.3.0-alpha.2
   http: ^1.3.0
   archive: ^4.0.0
   shared_preferences: ^2.3.5
@@ -39,7 +39,7 @@ dev_dependencies:
   valence_drug_data_list:
     git:
       url: https://github.com/Mizauka/ValenceDrugDataList.git
-      ref: v0.3.0-alpha.1
+      ref: v0.3.0-alpha.2
   flutter_lints: ^6.0.0
   drift_dev: ^2.36.0
   build_runner: ^2.17.1
