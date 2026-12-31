@@ -11,3 +11,4 @@
 | 5 | PK/PD P2 客户端工具与性能 | MME 统一 CDC 2022、稳态工具支持 $k_a$、清除 ETA 基于模拟曲线扫描、分子量边界校验、跨途径折算与 Worker Isolate 重算（详见 `plan/pkpd_todo.md` P2） | — | 计划中 |
 | 6 | 清理 DrugDataList RC 并标准化药物库格式 | 删除 `ValenceDrugDataList` 全部实验性化学品（RC）与黑区（保留 7 个数据集共 586 种药物与 510 份说明书），新增标准 `valence_library.json` 清单规范（见 §10.9、§30.9） | — | 已完成 |
 | 7 | 客户端默认空库与药物库系统升级 | 安装后默认无内置药物，自定义药物集升级为药物库管理：支持填写仓库链接（GitHub/清单/ZIP URL）或本地选择 ZIP/JSON 导入、启停、更新与删除，加密落库；自动测试全绿，待真机/实测联调验收（见 §10.9、§30.9） | 6 | 待验证 |
+| 8 | PK/PD P3 混合半机理分子动力学演进 | 引入可选 `molecular_pk` 层（动态 CYP/UGT/CES 酶池与 PK 级 DDI 曲线调制、Well-Stirred 首过、Vermeulen SHBG 游离激素平衡、脑内 $K_{p,uu}$ 与 $k_{\text{on}}/k_{\text{off}}$ 滞后、个体酶活性校准，详见 `plan/pkpd_todo.md` P3 #14–#18） | 4, 5 | 计划中 |
