@@ -1,7 +1,7 @@
 <#
 .SYNOPSIS
   Syncs valance_ui, valence_pkpd, and valence_drug_data_list refs in
-  ValanceFlutter/pubspec.yaml, regenerates a CI-clean pubspec.lock (with
+  ValenceClient/pubspec.yaml, regenerates a CI-clean pubspec.lock (with
   pubspec_overrides.yaml temporarily moved aside), and runs analyze + tests.
 
 .EXAMPLE

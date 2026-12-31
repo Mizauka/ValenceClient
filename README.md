@@ -53,8 +53,8 @@ Everything runs on your own device. No account, no analytics, no server.
 
 ### Understand
 
-- 101 drug–drug interaction rules across 21 substance classes (97 active alert
-  rules including critical intra-class warnings, plus 4 `lowRisk` lookup-only
+- 122 drug–drug interaction rules across 24 substance classes (117 active alert
+  rules including critical intra-class warnings, plus 5 `lowRisk` lookup-only
   reference notes). Every rule carries its `sources` and a `reviewed_at` date;
   only classes from enabled journal groups are shown.
 - Dose tiers (light / common / strong / danger), 24-hour cumulative dose load,
@@ -94,7 +94,7 @@ Everything runs on your own device. No account, no analytics, no server.
 ```
 valence_app                    this repository (GPL-3.0)
 ├── valance_ui                 design system, charts chrome, gestures (MIT)
-├── valence_pkpd               PK/PD, DDI, calibration, tolerance (MIT)
+├── valence_pkpd               PK/PD, DDI, calibration, tolerance (GPL-3.0)
 └── valence_drug_data_list     dev contract fixture & external standard library (code MIT, data CC BY-SA)
         └── contract-tested against valence_pkpd
 ```
@@ -270,6 +270,6 @@ a source.
 
 - **Application code** — GNU GPL v3.0, see [`LICENSE`](LICENSE).
 - **Reference datasets** — CC BY-SA 4.0, see [`LICENSE-DATA`](LICENSE-DATA).
-- **Ecosystem packages** — MIT (`valance_ui`, `valence_pkpd`, and the code of
-  `valence_drug_data_list`).
+- **Ecosystem packages** — GPL-3.0 (`valence_pkpd`); MIT (`valance_ui` and
+  the code of `valence_drug_data_list`).
 - **Third-party notices** — [`THIRD_PARTY_LICENSES.md`](THIRD_PARTY_LICENSES.md).

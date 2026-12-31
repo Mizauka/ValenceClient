@@ -199,6 +199,7 @@ final TvpMessages kTvpZhCn = TvpMessages(
     modelOuKalman: 'OU-卡尔曼',
     descOuKalman: 'OU-卡尔曼滤波 + RTS 反向平滑，自动生成 68% 与 95% 置信区间带。',
     descRatio: '基于实测值与预测值比率的分段线性插值，适合少量血检点。',
+    noUncertaintyBandNotice: '仅为点估计——本次校准无不确定性带可用，因此不绘制置信区间。',
     hrtTargetTitle: 'HRT 期望目标',
     hrtTargetReset: '恢复预设',
     hrtModeNone: '无目标',

@@ -672,6 +672,15 @@ class _RightPanelState extends State<RightPanel> {
           ],
           onChanged: (m) => ctrl.engine.setCalibrationModel(m),
         ),
+        if (ctrl.engine.calibrationBands.values.any(
+          (band) => !band.hasUncertaintyBand,
+        )) ...[
+          const SizedBox(height: 8),
+          Text(
+            rp.noUncertaintyBandNotice,
+            style: TextStyle(color: t.textMuted, fontSize: scale.fontSm),
+          ),
+        ],
       ],
     );
   }

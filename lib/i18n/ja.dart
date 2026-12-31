@@ -202,6 +202,7 @@ final TvpMessages kTvpJa = TvpMessages(
     modelOuKalman: 'OU-カルマン',
     descOuKalman: 'OU-カルマンフィルタ + RTS 平滑化により 68%・95% 信頼区間を自動推定します。',
     descRatio: '実測値と予測値の比率による区分線形補間。少数の検査点に適しています。',
+    noUncertaintyBandNotice: '点推定のみです — この校正では不確実性バンドを利用できないため、信頼区間は描画されません。',
     hrtTargetTitle: 'HRT 目標レンジ',
     hrtTargetReset: '初期化',
     hrtModeNone: 'なし',

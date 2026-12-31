@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Syncs valance_ui, valence_pkpd, and valence_drug_data_list refs in
-# ValanceFlutter/pubspec.yaml, regenerates a CI-clean pubspec.lock (with
+# ValenceClient/pubspec.yaml, regenerates a CI-clean pubspec.lock (with
 # pubspec_overrides.yaml temporarily disabled), and runs analyze + tests.
 #
 # Usage:
