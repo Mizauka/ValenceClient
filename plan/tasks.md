@@ -15,4 +15,4 @@
 | 9 | 同步 §10.9 外部包 tag、契约测试与双语文档 | 对齐 `README.md` / `README.zh-CN.md` / `pubspec.yaml` 仓库地址 / `spec/INDEX.md` / `spec/30` 与默认空库及 586 药标准库现状；待 `ValenceDrugDataList` 打新 tag 后走 `scripts/bump.sh` 并同步契约测试（见 §10.9、§30.1、§30.9） | 6, 7 | 计划中 |
 | 10 | 修复 Android Release 签名配置与 versionName 硬编码 | `android/app/build.gradle.kts` 改用 `flutter.versionName`、清理模板 TODO、支持 CI/本地 Keystore 环境变量固定签名（无配置时回退 debug 签名供 PR 验证）并同步 `.github/workflows/build.yml` | — | 计划中 |
 | 11 | 补齐分层依赖与平台桥接架构守卫测试 | 新增 `test/architecture/layer_imports_hygiene_test.dart`，固化 `.agents/rules/architecture.md` 单向分层 import 规则与禁止 `ui/`/`features/` 直接使用 `dart:io`、`Platform.isX` 或 `MethodChannel` | — | 计划中 |
-| 12 | 补齐 spec/30 药理扩展字段契约 | 在 `spec/30-dataset-and-ddi.md` 登记 `ddi_washout_h`（§30.10）与 `active_metabolite`（§30.11）字段与严格解析规则，作为 `#3`、`#4` 前置契约 | — | 计划中 |
+| 12 | 补齐 spec/30 药理扩展字段契约 | 在 `spec/30-dataset-and-ddi.md` 登记 `ddi_washout_h`（§30.10）与 `active_metabolite`（§30.11）字段与严格解析规则，作为 `#3`、`#4` 前置契约 | — | 已完成 |
