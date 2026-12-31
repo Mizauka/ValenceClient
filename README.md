@@ -50,7 +50,7 @@ Everything runs on your own device. No account, no analytics, no server.
 
 ### Understand
 
-- 54 drug–drug interaction rules across 16 substance classes. Every rule carries
+- 96 drug–drug interaction rules across 21 substance classes. Every rule carries
   its `sources` and a `reviewed_at` date; only classes from enabled journal
   groups are shown.
 - Dose tiers (light / common / strong / danger), 24-hour cumulative dose load,
@@ -68,7 +68,7 @@ Everything runs on your own device. No account, no analytics, no server.
 - **Feelings**: valence / arousal / spread entries with contextual tags, frozen
   against a pharmacological snapshot taken at save time.
 - Correlation between how a period felt and what the model says was active —
-  plus 26 deterministic, locally evaluated advice rules (no LLM, no network).
+  plus 31 deterministic, locally evaluated advice rules (no LLM, no network).
 - A privacy-sanitised weekly Markdown prompt you can copy into any external
   LLM yourself. The app never sends it.
 
