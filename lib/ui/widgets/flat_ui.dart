@@ -40,8 +40,12 @@ DoseSeverityInfo? buildDoseSeverityBadge({
   required ValenceAppController ctrl,
 }) {
   if (drug == null || !isEffectJournalDrug(drug)) return null;
+  // History may be recorded under an alias entry id; match canonically.
+  final canonicalId = ctrl.engine.canonicalDrugId(drug.drugId);
   final matching =
-      ctrl.engine.doses.where((d) => d.drugId == drug.drugId).toList()
+      ctrl.engine.doses
+          .where((d) => ctrl.engine.canonicalDrugId(d.drugId) == canonicalId)
+          .toList()
         ..sort((a, b) => b.timeH.compareTo(a.timeH));
   if (matching.isEmpty) return null;
 

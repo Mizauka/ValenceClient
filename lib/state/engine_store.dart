@@ -249,7 +249,15 @@ abstract class _EngineStoreBase extends ChangeNotifier {
     applyTolerance: applyTolerance,
   );
 
+  /// Alias-following lookup (engine `resolveAlias`): a dose/history id
+  /// recorded under a duplicate brand/salt entry resolves to the
+  /// canonical drug record.
   DrugRecord? getDrug(String id) => _engine.getDrug(id);
+
+  /// Canonical drug id after following `alias_of`; use when matching
+  /// historical dose records against a drug so alias and canonical ids
+  /// count as the same substance.
+  String canonicalDrugId(String id) => _engine.canonicalDrugId(id);
 
   String _getSearchBlob(DrugRecord d) {
     final cached = _searchIndexCache[d];

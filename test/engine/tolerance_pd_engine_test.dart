@@ -420,7 +420,8 @@ void main() {
         );
 
         // Peak after stacking +4mg (total 6mg in 12h) MUST clearly break through
-        // tolerance well above the prior 2mg peak (never locked at ~10%!)
+        // tolerance above the prior 2mg peak (with FDA Klonopin common=0.5mg,
+        // 2mg already sits near ~0.93 Hill saturation, and 6mg pushes >0.95).
         final peakAfter2mg = adjEff.interpolateIntensity(
           baseH + 5 * 24.0 + 2.2,
           applyTolerance: true,
@@ -429,8 +430,8 @@ void main() {
           baseH + 5 * 24.0 + 13.8,
           applyTolerance: true,
         );
-        expect(peakAfter6mgStack, greaterThan(0.85));
-        expect(peakAfter6mgStack, greaterThan(peakAfter2mg + 0.06));
+        expect(peakAfter6mgStack, greaterThan(0.95));
+        expect(peakAfter6mgStack, greaterThan(peakAfter2mg + 0.03));
 
         // Meanwhile, a standard 0.75mg common concentration under 3-week heavy
         // tolerance is strongly blunted (genuine tolerance to normal doses)

@@ -53,6 +53,13 @@ class _DrugDetailViewState extends State<DrugDetailView> {
 
         final modelLabel = dd.models[drug.modelType.id] ?? drug.modelType.id;
         final secondary = getDrugSecondaryName(drug, loc);
+        // Model diagnostic from the live simulation for this drug's group:
+        // a two-compartment kernel degraded to one compartment because
+        // k21 <= betaTarget (engine SimulationOutput.betaTargetUnreachable).
+        final groupId = resolveDrugGroupId(drug);
+        final betaTargetUnreachable = ctrl.engine.rawResults.any(
+          (r) => r.groupId == groupId && r.betaTargetUnreachable,
+        );
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -150,6 +157,18 @@ class _DrugDetailViewState extends State<DrugDetailView> {
                                     bg: t.bgChip,
                                     fg: t.textSecondary,
                                   ),
+                                if (drug.hasApparentHalfLife)
+                                  _PillBadge(
+                                    text: dd.halfLifeApparentBadge,
+                                    bg: t.bgChip,
+                                    fg: t.textSecondary,
+                                  ),
+                                if (betaTargetUnreachable)
+                                  _PillBadge(
+                                    text: dd.betaTargetUnreachableBadge,
+                                    bg: t.bgChip,
+                                    fg: t.textSecondary,
+                                  ),
                               ],
                             ),
                             if (drug.aliases.isNotEmpty) ...[
@@ -222,6 +241,24 @@ class _DrugDetailViewState extends State<DrugDetailView> {
                 ],
               ),
             ),
+            if (betaTargetUnreachable) ...[
+              const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: t.bgActivity,
+                  border: Border.all(color: t.dividerHairline),
+                ),
+                child: Text(
+                  dd.betaTargetUnreachableNotice,
+                  style: TextStyle(
+                    color: t.textSecondary,
+                    fontSize: scale.fontXs,
+                    height: 1.5,
+                  ),
+                ),
+              ),
+            ],
             const SizedBox(height: 14),
             _InfoSectionCard(
               title: dd.basicSection,

@@ -32,7 +32,48 @@ class DrugDosageTiersCard extends StatelessWidget {
     final primaryTiers = getDosageTiers(drug);
     final routeMap = drug.routeDosageTiers;
     if (primaryTiers == null && (routeMap == null || routeMap.isEmpty)) {
-      return const SizedBox.shrink();
+      // Explicit no-tiers marker (tiers_not_applicable /
+      // tiers_status: no_verifiable_data): state that there is no tier
+      // data instead of silently hiding the card. Entries that simply
+      // carry no tiers and no marker keep the previous hidden behavior.
+      final reason = drug.tiersUnavailableReason;
+      if (reason == null) return const SizedBox.shrink();
+      return Container(
+        decoration: BoxDecoration(
+          color: t.bgSurface,
+          border: Border.all(color: t.dividerHairline),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              color: t.bgActivity,
+              child: Text(
+                msg.dosageTiersTitle,
+                style: TextStyle(
+                  color: t.textPrimary,
+                  fontSize: scale.fontSm,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.all(12),
+              child: Text(
+                reason == 'no_verifiable_data'
+                    ? msg.tiersNoVerifiableDataText
+                    : msg.tiersNotApplicableText,
+                style: TextStyle(
+                  color: t.textMuted,
+                  fontSize: scale.fontXs,
+                  height: 1.5,
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
     }
 
     final rows = <({String routeLabel, DosageTiers tiers})>[];

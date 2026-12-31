@@ -1050,6 +1050,9 @@ class DrugDetailMessages {
     required this.journalBadge,
     required this.allometricBadge,
     required this.estimatedBadge,
+    required this.betaTargetUnreachableBadge,
+    required this.betaTargetUnreachableNotice,
+    required this.halfLifeApparentBadge,
     required this.recordBtn,
     required this.editBtn,
     required this.confirmDelete,
@@ -1091,6 +1094,9 @@ class DrugDetailMessages {
   final String journalBadge;
   final String allometricBadge;
   final String estimatedBadge;
+  final String betaTargetUnreachableBadge;
+  final String betaTargetUnreachableNotice;
+  final String halfLifeApparentBadge;
   final String recordBtn;
   final String editBtn;
   final String confirmDelete;

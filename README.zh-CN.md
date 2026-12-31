@@ -20,7 +20,7 @@
 | 平台 | Windows 10/11 · Android · iOS（未签名构建） · Web（Wasm + JS） |
 | 引擎 | [`valence_pkpd`](https://github.com/Mizauka/ValencePKPD) — 纯 Dart，GPL-3.0 |
 | 设计系统 | [`valance_ui`](https://github.com/Mizauka/ValanceUIFlutter) — MIT |
-| 数据集 | 默认空库（`§10.9`）；可选标准外部药物库 [`valence_drug_data_list`](https://github.com/Mizauka/ValenceDrugDataList) — 586 种常见/临床物质（不含 RC），CC BY-SA 4.0 |
+| 数据集 | 默认空库（`§10.9`）；可选标准外部药物库 [`valence_drug_data_list`](https://github.com/Mizauka/ValenceDrugDataList) — 588 种常见/临床物质（不含 RC），CC BY-SA 4.0 |
 | 许可 | 应用与引擎 GPL-3.0 · 数据 CC BY-SA 4.0 · UI 包 MIT |
 
 ## 能做什么
@@ -42,9 +42,11 @@
 
 ### 理解
 
-- 24 个物质类别、122 条药物相互作用规则（117 条运行时主动告警含关键类内相互作用，
-  另 5 条 `lowRisk` 仅在查询表展示）。每条规则都带 `sources` 与 `reviewed_at`；
-  只展示你已启用分类中的类别。
+- 33 个物质类别、245 条药物相互作用规则（233 条运行时主动告警含关键类内相互作用，
+  另 12 条仅在查询表展示：6 条 `lowRisk`，及 6 条 `sources` 全部为 `UNVERIFIED`
+  标记的规则——查询表中灰色标注、不触发主动告警；同时带 FDA/文献来源的混合
+  规则仍主动告警）。每条规则都带 `sources` 与
+  `reviewed_at`；只展示你已启用分类中的类别。
 - 剂量分级（轻 / 常用 / 强 / 危险）、24 小时累计剂量负荷，以及给药表单上的高危
   拦截。
 - 受体耐受 ODE（`dR/dt = kRec·(1−R) − kDown·S·R`），含恢复半衰期；维持类药物的
@@ -185,7 +187,7 @@ Valence 安装后默认采用**空药库**（`§10.9`）。用户可通过标准
 导入后的药物库保存在本机加密库中，后续无需联网即可 100% 离线运行。
 
 配套标准参考药物库 [`ValenceDrugDataList`](https://github.com/Mizauka/ValenceDrugDataList)
-已移除全部实验性化学品（RC / `black_zone`），包含 7 个数据集共 586 种常见/临床物质
+已移除全部实验性化学品（RC / `black_zone`），包含 7 个数据集共 588 种常见/临床物质
 及 510 份说明书；每条 PK 记录均经严格契约测试校验正的表观分布容积、半衰期、吸收速率与生物利用度：
 
 | 数据集 | 内容 |

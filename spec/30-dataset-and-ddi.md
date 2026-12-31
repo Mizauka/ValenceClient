@@ -5,7 +5,7 @@
 ## §30.1 数据集资产
 
 - 自 §10.9 起，客户端运行时默认不内置任何药物数据集，所有药物与 DDI 均由用户通过 §30.9 外部药物库（仓库链接 / ZIP / JSON）或手建自定义单药导入。
-- `valence_drug_data_list` 仍作为 `dev_dependencies` 跨包契约测试夹具与首个标准外部药物库示范仓：已完成 RC/黑区清理（7 个数据集共 586 种药物与 510 份说明书，见 §10.9），当前契约测试固定在 `v0.3.0-alpha.4`。
+- `valence_drug_data_list` 仍作为 `dev_dependencies` 跨包契约测试夹具与首个标准外部药物库示范仓：已完成 RC/黑区清理（7 个数据集共 588 种药物与 510 份说明书，见 §10.9），当前契约测试固定在 `v0.3.0-alpha.5`。
 - 每个数据集都是一个 JSON 数组或 `{ "drugs": [...] }`；字段命名 snake_case。
 
 ## §30.2 `DrugRecord` 必填字段
@@ -45,6 +45,7 @@
 - 分级：轻 / 常用 / 强 / 危险。
 - 给药表单按已登记剂量和 24 小时累计负荷做高危拦截。
 - 具体阈值和判定函数在 `valence_pkpd`，本仓不重复定义。要在本仓展示新档位，先确认引擎已有对应 API。
+- 无分级条目以顶层字段声明原因，引擎解析为 `DrugRecord.tiersNotApplicable` / `tiersStatus`，并以 `tiersUnavailableReason` 暴露：`tiers_not_applicable` 为原因键（如 `inhaled_mac`、`topical_local`、`metabolite_no_dosing`，开放词汇、原样保留）；`tiers_status: "no_verifiable_data"` 表示无可核实分级数据。两者与显式 `dosage_tiers` 并存时显式分级优先；无显式分级时引擎不合成估算分级（`getDosageTiers` 返回 `null`），客户端展示无分级文案。
 
 ## §30.6 DDI 配置加载
 
@@ -64,6 +65,8 @@
 | `caution` | 谨慎 | 触发注意告警 |
 | `unsafe` | 不安全 / 应避免 | 触发高风险告警 |
 | `danger` | 危险 / 禁忌 | 触发最高级危险拦截告警 |
+
+证据降权：仅当规则 `sources` 全部以 `UNVERIFIED` 为前缀时（引擎 `DdiInteraction.unverifiedOnly`）才降权：不改变 `severity`、不删除规则，查询表仍展示（灰色 + 未经核实标注）；但与 `lowRisk` 一样不触发主动弹窗告警，也不进入多药聚合。同时带 FDA/文献来源的混合规则不降权，正常主动告警。当前 245 条中主动告警 233 条，仅查询展示 12 条（6 条 lowRisk + 6 条纯 UNVERIFIED）。
 
 颜色与文案分别由 `ddiSeverityColor` / `ddiSeverityLabel` 决定，不要在页面里另写一套映射。
 

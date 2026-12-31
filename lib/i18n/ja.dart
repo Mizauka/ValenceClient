@@ -600,6 +600,10 @@ final TvpMessages kTvpJa = TvpMessages(
     journalBadge: '体感薬効曲線あり',
     allometricBadge: '体重アロメトリースケーリング',
     estimatedBadge: '分類推定パラメータ',
+    betaTargetUnreachableBadge: '二コンパートメントモデルを降格',
+    betaTargetUnreachableNotice:
+        '診断：この薬物の二コンパートメントパラメータでは標示された終末半減期に到達できないため（k21 ≤ β）、曲線はその半減期で一コンパートメントに降格されています。真の二コンパートメント分布として読まないでください。',
+    halfLifeApparentBadge: '見かけの半減期（放出律速）',
     recordBtn: '投与を記録',
     editBtn: '編集',
     confirmDelete: '削除確定',

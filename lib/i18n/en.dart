@@ -623,6 +623,10 @@ final TvpMessages kTvpEn = TvpMessages(
     journalBadge: 'Perceived Effect Curve',
     allometricBadge: 'Allometric Weight Scaling',
     estimatedBadge: 'Estimated PK',
+    betaTargetUnreachableBadge: 'Two-compartment model degraded',
+    betaTargetUnreachableNotice:
+        'Diagnostic: this drug\'s two-compartment parameters cannot reach the stated terminal half-life (k21 ≤ β), so the curve was degraded to one compartment at that half-life. Do not read it as a true two-compartment profile.',
+    halfLifeApparentBadge: 'Apparent half-life (release-limited)',
     recordBtn: 'Log Dose',
     editBtn: 'Edit',
     confirmDelete: 'Confirm Delete',

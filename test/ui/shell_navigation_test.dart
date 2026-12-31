@@ -353,8 +353,9 @@ void main() {
     await t.pumpAndSettle();
 
     // Tap the first interaction card to expand its accordion example drugs & provenance.
-    final cardFinder = find.textContaining('雌激素').last;
+    final cardFinder = find.textContaining('雌激素 + ').first;
     await t.ensureVisible(cardFinder);
+    await t.pumpAndSettle();
     await t.tap(cardFinder);
     await t.pumpAndSettle();
     expect(find.textContaining('包含药物'), findsWidgets);

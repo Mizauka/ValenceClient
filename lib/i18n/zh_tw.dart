@@ -598,6 +598,10 @@ final TvpMessages kTvpZhTw = TvpMessages(
     journalBadge: '含主觀藥效曲線',
     allometricBadge: '異速體重縮放',
     estimatedBadge: '分類估算參數',
+    betaTargetUnreachableBadge: '二室模型已降級',
+    betaTargetUnreachableNotice:
+        '診斷：該藥物的二室參數無法達到所標示的終端半衰期（k21 ≤ β），曲線已按該半衰期降級為一室模型，請勿將其讀作真正的二室分佈曲線。',
+    halfLifeApparentBadge: '表觀半衰期（釋放限速）',
     recordBtn: '記錄此藥物',
     editBtn: '編輯',
     confirmDelete: '確認刪除',

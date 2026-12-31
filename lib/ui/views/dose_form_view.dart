@@ -422,6 +422,18 @@ class _DoseFormViewState extends State<DoseFormView> {
         if (tiers != null) ...[
           DosageTiersBox(tiers: tiers, liveEval: liveEval, msg: msg),
           const SizedBox(height: 10),
+        ] else if (drug.tiersUnavailableReason != null) ...[
+          Text(
+            drug.tiersUnavailableReason == 'no_verifiable_data'
+                ? msg.drugInsert.tiersNoVerifiableDataText
+                : msg.drugInsert.tiersNotApplicableText,
+            style: TextStyle(
+              color: context.vl.textMuted,
+              fontSize: context.vlScale.fontXs,
+              height: 1.5,
+            ),
+          ),
+          const SizedBox(height: 10),
         ],
         if (alerts.isNotEmpty) ...[
           DdiAlertsBlock(

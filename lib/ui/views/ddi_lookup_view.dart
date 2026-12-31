@@ -223,6 +223,9 @@ class InteractionsLookupSheetState extends State<InteractionsLookupSheet> {
             exampleDrugsLabel: hMsg.exampleDrugsLabel,
             sources: item.sources,
             sourcesLabel: msg.clinical.ddiSourcesLabel,
+            unverified: item.unverifiedOnly,
+            unverifiedBadge: msg.clinical.ddiUnverifiedBadge,
+            unverifiedNotice: msg.clinical.ddiUnverifiedNotice,
             reviewedAtLabel: item.reviewedAt != null
                 ? msg.clinical.ddiReviewedAtLabel(item.reviewedAt!)
                 : null,
@@ -314,6 +317,9 @@ class InteractionsLookupSheetState extends State<InteractionsLookupSheet> {
                       description: pairInteraction.summaryForCode(locName),
                       sources: pairInteraction.sources,
                       sourcesLabel: msg.clinical.ddiSourcesLabel,
+                      unverified: pairInteraction.unverifiedOnly,
+                      unverifiedBadge: msg.clinical.ddiUnverifiedBadge,
+                      unverifiedNotice: msg.clinical.ddiUnverifiedNotice,
                       reviewedAtLabel: pairInteraction.reviewedAt != null
                           ? msg.clinical.ddiReviewedAtLabel(
                               pairInteraction.reviewedAt!,
@@ -466,6 +472,9 @@ class _DdiPairResultBlock extends StatelessWidget {
     this.sourcesLabel = '',
     this.reviewedAtLabel,
     this.showMedicalPrompt = false,
+    this.unverified = false,
+    this.unverifiedBadge = '',
+    this.unverifiedNotice = '',
   });
 
   final String pair;
@@ -477,10 +486,18 @@ class _DdiPairResultBlock extends StatelessWidget {
   final String? reviewedAtLabel;
   final bool showMedicalPrompt;
 
+  /// Evidence downgrade (engine `DdiInteraction.unverifiedOnly`): render greyed
+  /// with an unverified-evidence badge; lookup-only, no active alert.
+  final bool unverified;
+  final String unverifiedBadge;
+  final String unverifiedNotice;
+
   @override
   Widget build(BuildContext context) {
     final t = context.vl;
     final scale = context.vlScale;
+    // Unverified-evidence rules render greyed (lookup-only).
+    final effectiveSeverityColor = unverified ? t.textMuted : severityColor;
 
     return ColoredBox(
       color: t.bgActivity,
@@ -488,7 +505,7 @@ class _DdiPairResultBlock extends StatelessWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Container(width: 4, color: severityColor),
+            Container(width: 4, color: effectiveSeverityColor),
             Expanded(
               child: Padding(
                 padding: const EdgeInsets.symmetric(
@@ -504,7 +521,9 @@ class _DdiPairResultBlock extends StatelessWidget {
                           child: Text(
                             pair,
                             style: TextStyle(
-                              color: t.textPrimary,
+                              color: unverified
+                                  ? t.textSecondary
+                                  : t.textPrimary,
                               fontSize: scale.isPhone ? scale.fontMd : 13,
                               fontWeight: FontWeight.w600,
                             ),
@@ -516,19 +535,43 @@ class _DdiPairResultBlock extends StatelessWidget {
                           child: Text(
                             severityLabel,
                             style: TextStyle(
-                              color: severityColor,
+                              color: effectiveSeverityColor,
                               fontWeight: FontWeight.w600,
                             ),
                           ),
                         ),
+                        if (unverified && unverifiedBadge.isNotEmpty) ...[
+                          const SizedBox(width: 6),
+                          VlTag(
+                            size: VlTagSize.sm,
+                            child: Text(
+                              unverifiedBadge,
+                              style: TextStyle(
+                                color: t.textMuted,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ],
                       ],
                     ),
+                    if (unverified && unverifiedNotice.isNotEmpty) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        unverifiedNotice,
+                        style: TextStyle(
+                          color: t.textMuted,
+                          fontSize: scale.isPhone ? scale.fontXs : 11,
+                          height: 1.5,
+                        ),
+                      ),
+                    ],
                     if (description != null && description!.isNotEmpty) ...[
                       const SizedBox(height: 4),
                       Text(
                         description!,
                         style: TextStyle(
-                          color: t.textSecondary,
+                          color: unverified ? t.textMuted : t.textSecondary,
                           fontSize: scale.isPhone ? scale.fontXs : 11,
                           height: 1.5,
                         ),
@@ -590,6 +633,9 @@ class _AccordionDdiCard extends StatelessWidget {
     required this.tintedBg,
     required this.expanded,
     required this.onToggle,
+    this.unverified = false,
+    this.unverifiedBadge = '',
+    this.unverifiedNotice = '',
   });
 
   final String pair;
@@ -608,10 +654,17 @@ class _AccordionDdiCard extends StatelessWidget {
   final bool expanded;
   final VoidCallback onToggle;
 
+  /// See [_DdiPairResultBlock.unverified].
+  final bool unverified;
+  final String unverifiedBadge;
+  final String unverifiedNotice;
+
   @override
   Widget build(BuildContext context) {
     final t = context.vl;
     final scale = context.vlScale;
+    // Unverified-evidence rules render greyed (lookup-only).
+    final effectiveSeverityColor = unverified ? t.textMuted : severityColor;
 
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
@@ -622,7 +675,7 @@ class _AccordionDdiCard extends StatelessWidget {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Container(width: 4, color: severityColor),
+              Container(width: 4, color: effectiveSeverityColor),
               Expanded(
                 child: Padding(
                   padding: const EdgeInsets.symmetric(
@@ -638,7 +691,9 @@ class _AccordionDdiCard extends StatelessWidget {
                             child: Text(
                               pair,
                               style: TextStyle(
-                                color: t.textPrimary,
+                                color: unverified
+                                    ? t.textSecondary
+                                    : t.textPrimary,
                                 fontSize: scale.isPhone ? scale.fontMd : 13,
                                 fontWeight: FontWeight.w600,
                               ),
@@ -650,11 +705,24 @@ class _AccordionDdiCard extends StatelessWidget {
                             child: Text(
                               severityLabel,
                               style: TextStyle(
-                                color: severityColor,
+                                color: effectiveSeverityColor,
                                 fontWeight: FontWeight.w600,
                               ),
                             ),
                           ),
+                          if (unverified && unverifiedBadge.isNotEmpty) ...[
+                            const SizedBox(width: 6),
+                            VlTag(
+                              size: VlTagSize.sm,
+                              child: Text(
+                                unverifiedBadge,
+                                style: TextStyle(
+                                  color: t.textMuted,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                          ],
                           const SizedBox(width: 6),
                           AnimatedRotation(
                             turns: expanded ? 0.5 : 0.0,
@@ -675,7 +743,18 @@ class _AccordionDdiCard extends StatelessWidget {
                         Text(
                           description,
                           style: TextStyle(
-                            color: t.textSecondary,
+                            color: unverified ? t.textMuted : t.textSecondary,
+                            fontSize: scale.isPhone ? scale.fontXs : 11,
+                            height: 1.5,
+                          ),
+                        ),
+                      ],
+                      if (unverified && unverifiedNotice.isNotEmpty) ...[
+                        const SizedBox(height: 4),
+                        Text(
+                          unverifiedNotice,
+                          style: TextStyle(
+                            color: t.textMuted,
                             fontSize: scale.isPhone ? scale.fontXs : 11,
                             height: 1.5,
                           ),
