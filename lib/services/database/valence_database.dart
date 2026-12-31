@@ -229,6 +229,7 @@ class ValenceDatabase extends _$ValenceDatabase {
   static const String kvWorkbenchLayout = 'workbench_layout_v1';
   static const String kvSyncFolderPath = 'sync_folder_path_v1';
   static const String kvLegacyMigrationDone = 'legacy_prefs_migrated_v1';
+  static const String kvPendingLibraryRestores = 'pending_library_restores_v1';
 
   @override
   int get schemaVersion => 2;

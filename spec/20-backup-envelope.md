@@ -112,6 +112,7 @@
 | `doses` / `drugs` / `labs` | 成功导入数 |
 | `repairedDrugs` | 被修复的自定义药数 |
 | `skippedDrugs` / `skippedDoses` | 跳过数 |
+| `deferredDoses` | 因当前药物库为空或尚未安装对应库而暂存待重解析的旧版 `ester`-only 剂量数（见 §20.10） |
 | `sourceVersion` | 源信封版本 |
 | `warnings` | 逐条警告 |
 | `hasDiagnostics` | 上面任一非零，或 `warnings` 非空 |
@@ -128,3 +129,25 @@
 | `dosesStorageKey` | `valence_doses_json` |
 | `plansStorageKey` | `valence_plans_json` |
 | `weightCacheKey` | `valence-weight-kg` |
+
+## §20.10 外部药物库备份切片与空库遗留剂量暂存
+
+为适配 §10.9 默认空药物库下的跨设备备份恢复与旧版升级，补充以下规则（不改变 `version = 2` 核心保留键 `coreBackupKeys`）：
+
+1. **外部顶层切片 `drugLibraries`**（按 §20.3 作为非核心切片随全量备份导出，数组非空时写入）：
+   每条记录保存已安装药物库的轻量元数据与启停偏好，不内嵌完整药物数组：
+   | 字段 | 类型 | 必填 | 说明 |
+   | --- | --- | --- | --- |
+   | `id` | string | 是 | 药物库清单 `id`（见 §30.9） |
+   | `name` | string | 是 | 展示名称 |
+   | `version` | string | 否 | 导出时的库版本 |
+   | `sourceKind` | string | 否 | `repo_url` / `zip` / `json` / `legacy_set` |
+   | `sourceUrl` | string | 否 | 仓库或归档 URL（存在时支持导入后一键拉取恢复） |
+   | `enabled` | bool | 否 | 整库启停状态，缺省 `true` |
+   | `enabledDatasetIds` | array | 否 | 库内已启用的数据集 ID 列表 |
+2. **导入与一键恢复**：
+   - 导入含 `drugLibraries` 的备份时，已安装的同 `id` 药物库自动同步其 `enabled` 与合法的 `enabledDatasetIds`；尚未安装的库写入加密 KV（`pending_library_restores_v1`），并在药物库管理界面展示一键从 URL 恢复或本地重新导入引导。
+   - 用户安装对应 `id` 或同源 URL 的药物库后，自动应用备份中记录的启停配置并清除对应待恢复条目。
+3. **空库旧版 `ester`-only 剂量暂存**：
+   - 导入缺少 `extras.drug_id` 但含非空 `ester` 的旧版剂量事件（或 §20.9 历史迁移产出的 `pending_legacy_doses_v1`）时，若当前已加载药物库无法解析该 `ester`，不得直接丢弃或提前删除 `pending_legacy_doses_v1`；应将其保留于加密 KV `pending_legacy_doses_v1` 并在 `BackupImportReport.deferredDoses` 中汇报。
+   - 后续每当用户安装/启用药物库或新增自定义药物时，引擎自动重试解析暂存事件，解析成功即写入加密剂量表并重算曲线，仅在全部暂存事件解析完成后删除 `pending_legacy_doses_v1`。

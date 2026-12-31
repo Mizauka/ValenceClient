@@ -1,0 +1,383 @@
+import '../engine/index.dart';
+
+class SubstanceSummary {
+  const SubstanceSummary({
+    required this.name,
+    this.zhName,
+    required this.groupId,
+    required this.unit,
+    required this.peak,
+    required this.peakTimeH,
+    required this.current,
+    required this.hasCalibration,
+    this.calibratedCurrent,
+    this.calibratedPeak,
+  });
+
+  final String name;
+  final String? zhName;
+  final String groupId;
+  final String unit;
+  final double peak;
+  final double peakTimeH;
+  final double current;
+  final bool hasCalibration;
+  final double? calibratedCurrent;
+  final double? calibratedPeak;
+}
+
+class EffectSummary {
+  const EffectSummary({
+    required this.drugId,
+    required this.name,
+    this.zhName,
+    required this.hasExactDuration,
+    required this.doseCount,
+    required this.currentIntensity,
+    required this.peakIntensity,
+    required this.peakTimeH,
+    required this.overTimeH,
+    required this.phase,
+    required this.latestRoute,
+    this.currentReceptorR = 1.0,
+    this.rawCurrentIntensity,
+    this.rawPeakIntensity,
+    this.pdMode = PdMode.acuteTolerance,
+    this.targetGroup = PdTargetGroup.individual,
+    this.therapeuticLow,
+    this.therapeuticHigh,
+    this.cautionLevel,
+    this.currentSecondaryOccupancy,
+    this.currentClinicalOnset,
+  });
+
+  final String drugId;
+  final String name;
+  final String? zhName;
+  final bool hasExactDuration;
+  final int doseCount;
+  final double currentIntensity;
+  final double peakIntensity;
+  final double peakTimeH;
+  final double overTimeH;
+  final EffectPhase phase;
+  final String latestRoute;
+  final double currentReceptorR;
+  final double? rawCurrentIntensity;
+  final double? rawPeakIntensity;
+  final PdMode pdMode;
+  final PdTargetGroup targetGroup;
+  final double? therapeuticLow;
+  final double? therapeuticHigh;
+  final double? cautionLevel;
+  final double? currentSecondaryOccupancy;
+  final double? currentClinicalOnset;
+
+  bool get isMaintenance => pdMode == PdMode.occupancy;
+}
+
+/// Pure, isolate-sendable input snapshot for a full or selective PK/PD/DDI
+/// recomputation pass.
+class PkpdRecomputeRequest {
+  const PkpdRecomputeRequest({
+    required this.generation,
+    required this.doses,
+    required this.drugsById,
+    required this.labResults,
+    required this.calibrationModel,
+    required this.weightKg,
+    required this.ddiConfig,
+    required this.nowH,
+    this.dirtyGroups,
+    this.previousRawResults = const [],
+    this.previousCalibrationBands = const {},
+  });
+
+  final int generation;
+  final List<DoseRecord> doses;
+  final Map<String, DrugRecord> drugsById;
+  final List<LabResult> labResults;
+  final CalibrationModelType calibrationModel;
+  final double weightKg;
+  final DdiConfig ddiConfig;
+  final double nowH;
+  final Set<String>? dirtyGroups;
+  final List<SimulationOutput> previousRawResults;
+  final Map<String, CalibrationBand> previousCalibrationBands;
+}
+
+/// Pure, isolate-sendable output bundle returned by [runPkpdRecomputePipeline].
+class PkpdRecomputeResponse {
+  const PkpdRecomputeResponse({
+    required this.generation,
+    required this.lastRecomputedGroupCount,
+    required this.rawResults,
+    required this.calibrationBands,
+    required this.summaries,
+    required this.effectSeries,
+    required this.chartEffectSeries,
+    required this.effectSummaries,
+    required this.toleranceStates,
+    required this.activeDdiWarnings,
+  });
+
+  final int generation;
+  final int lastRecomputedGroupCount;
+  final List<SimulationOutput> rawResults;
+  final Map<String, CalibrationBand> calibrationBands;
+  final List<SubstanceSummary> summaries;
+  final List<EffectSeries> effectSeries;
+  final List<EffectSeries> chartEffectSeries;
+  final List<EffectSummary> effectSummaries;
+  final List<SubstanceToleranceState> toleranceStates;
+  final List<ActiveDdiWarning> activeDdiWarnings;
+}
+
+/// Returns only the drugs referenced by [doses] plus any sibling records
+/// sharing the same non-empty `groupId` (needed for ester molar-equivalence
+/// and parent-group metadata lookup in `simulatePk`).
+Map<String, DrugRecord> extractActiveDrugsForRecompute(
+  List<DoseRecord> doses,
+  Map<String, DrugRecord> allDrugsById,
+) {
+  if (doses.isEmpty || allDrugsById.isEmpty) {
+    return const <String, DrugRecord>{};
+  }
+  final activeIds = <String>{};
+  final activeGroups = <String>{};
+  for (final dose in doses) {
+    activeIds.add(dose.drugId);
+    final drug = allDrugsById[dose.drugId];
+    if (drug != null && drug.groupId.isNotEmpty) {
+      activeGroups.add(drug.groupId);
+    }
+  }
+  final subset = <String, DrugRecord>{};
+  allDrugsById.forEach((id, drug) {
+    if (activeIds.contains(id) ||
+        (drug.groupId.isNotEmpty && activeGroups.contains(drug.groupId))) {
+      subset[id] = drug;
+    }
+  });
+  return subset;
+}
+
+/// Executes the complete pure-Dart PK simulation, lab calibration, subjective/
+/// maintenance PD effect modeling, tolerance pools, and active DDI evaluation.
+///
+/// Shared identically by the synchronous fallback path and the native
+/// persistent background worker isolate so both paths stay bit-for-bit aligned.
+PkpdRecomputeResponse runPkpdRecomputePipeline(PkpdRecomputeRequest req) {
+  DrugRecord? resolveDrug(String id) => req.drugsById[id];
+
+  final dirtyGroups = req.dirtyGroups;
+  final useSelective =
+      dirtyGroups != null &&
+      dirtyGroups.isNotEmpty &&
+      req.previousRawResults.isNotEmpty;
+
+  final List<SimulationOutput> simList;
+  final Map<String, CalibrationBand> bands;
+  final int lastRecomputedGroupCount;
+
+  if (useSelective) {
+    final updated = simulatePk(
+      doses: req.doses,
+      drugsById: req.drugsById,
+      weightKg: req.weightKg,
+      onlyGroupIds: dirtyGroups,
+    );
+    lastRecomputedGroupCount = dirtyGroups.length;
+    final merged = <String, SimulationOutput>{
+      for (final existing in req.previousRawResults)
+        if (!dirtyGroups.contains(existing.groupId))
+          existing.groupId: existing,
+      for (final next in updated) next.groupId: next,
+    };
+    final sortedIds = merged.keys.toList()..sort();
+    simList = [for (final id in sortedIds) merged[id]!];
+
+    bands = <String, CalibrationBand>{};
+    for (final s in simList) {
+      if (s.drugName.isEmpty || s.timeH.isEmpty) continue;
+      if (dirtyGroups.contains(s.groupId)) {
+        final b = computeCalibrationBand(
+          model: req.calibrationModel,
+          sim: s,
+          labResults: req.labResults,
+        );
+        if (b != null) bands[s.drugName] = b;
+      } else {
+        final cached = req.previousCalibrationBands[s.drugName];
+        if (cached != null) bands[s.drugName] = cached;
+      }
+    }
+  } else {
+    simList = simulatePk(
+      doses: req.doses,
+      drugsById: req.drugsById,
+      weightKg: req.weightKg,
+    );
+    lastRecomputedGroupCount = simList.length;
+    bands = <String, CalibrationBand>{};
+    for (final s in simList) {
+      if (s.drugName.isEmpty || s.timeH.isEmpty) continue;
+      final b = computeCalibrationBand(
+        model: req.calibrationModel,
+        sim: s,
+        labResults: req.labResults,
+      );
+      if (b != null) bands[s.drugName] = b;
+    }
+  }
+
+  final nowH = req.nowH;
+  final summaries = simList.map((r) {
+    var peak = 0.0;
+    var peakIdx = 0;
+    for (var i = 0; i < r.concentrations.length; i++) {
+      final v = r.concentrations[i];
+      if (v > peak) {
+        peak = v;
+        peakIdx = i;
+      }
+    }
+    final peakTimeH = peakIdx < r.timeH.length ? r.timeH[peakIdx] : nowH;
+    final current =
+        interpolateConcentration(r.timeH, r.concentrations, nowH) ?? 0.0;
+    final band = bands[r.drugName];
+    double? calibratedPeak;
+    double? calibratedCurrent;
+    if (band != null && band.calibrated.length == r.timeH.length) {
+      var cPeak = 0.0;
+      for (final v in band.calibrated) {
+        if (v > cPeak) cPeak = v;
+      }
+      calibratedPeak = cPeak;
+      calibratedCurrent = interpolateConcentration(
+        r.timeH,
+        band.calibrated,
+        nowH,
+      );
+    }
+
+    return SubstanceSummary(
+      name: r.drugName,
+      zhName: r.zhName,
+      groupId: r.groupId,
+      unit: r.displayUnit.isNotEmpty ? r.displayUnit : 'mg/L',
+      peak: peak,
+      peakTimeH: peakTimeH,
+      current: current,
+      hasCalibration: band != null,
+      calibratedCurrent: calibratedCurrent,
+      calibratedPeak: calibratedPeak,
+    );
+  }).toList();
+
+  final rawEffList = simulateEffectSeries(
+    req.doses,
+    resolveDrug,
+    pkResults: simList,
+    weightKg: req.weightKg,
+  );
+  final toleranceStates = computeToleranceStates(
+    doses: req.doses,
+    resolveDrug: resolveDrug,
+    referenceTimeH: nowH,
+    pkResults: simList,
+    effectSeries: rawEffList,
+    weightKg: req.weightKg,
+  );
+  final effList = applyToleranceToEffectSeries(rawEffList, toleranceStates);
+  final tolById = <String, SubstanceToleranceState>{
+    for (final ts in toleranceStates) ts.drugId: ts,
+  };
+  final chartEffectSeries = buildTargetEffectChartSeries(
+    effList,
+    toleranceStates: toleranceStates,
+  );
+  final effectSummaries = effList.map((s) {
+    final first = s.doses.isNotEmpty ? s.doses.first : null;
+    final latest = s.doses.isNotEmpty ? s.doses.last : null;
+    EffectDoseEvent? recentDose;
+    for (final d in s.doses) {
+      if (d.timeH <= nowH) recentDose = d;
+    }
+    final currentR = tolById[s.drugId]?.interpolateReceptorR(nowH) ?? 1.0;
+    final rawCurrentIntensity = s.interpolateIntensity(
+      nowH,
+      applyTolerance: false,
+    );
+    final currentIntensity = s.interpolateIntensity(
+      nowH,
+      applyTolerance: true,
+    );
+    var peakIntensity = 0.0;
+    var rawPeakIntensity = 0.0;
+    var peakTimeH = first?.timeH ?? nowH;
+    final rawArr = s.rawIntensity.isNotEmpty ? s.rawIntensity : s.intensity;
+    for (var i = 0; i < s.intensity.length; i++) {
+      if (s.intensity[i] > peakIntensity) {
+        peakIntensity = s.intensity[i];
+        peakTimeH = s.timeH[i];
+      }
+      if (i < rawArr.length && rawArr[i] > rawPeakIntensity) {
+        rawPeakIntensity = rawArr[i];
+      }
+    }
+    final overTimeH = s.effectiveOverTimeH();
+    final phase = s.phaseAt(nowH, applyTolerance: true);
+    final curSecOcc = s.secondaryOccupancy.isNotEmpty
+        ? s.interpolateSecondaryOccupancy(nowH)
+        : null;
+    final curOnset = s.clinicalOnset.isNotEmpty
+        ? s.interpolateClinicalOnset(nowH)
+        : null;
+
+    return EffectSummary(
+      drugId: s.drugId,
+      name: s.name,
+      zhName: s.zhName,
+      hasExactDuration: s.hasExactDuration,
+      doseCount: s.doses.length,
+      currentIntensity: currentIntensity,
+      peakIntensity: peakIntensity,
+      peakTimeH: peakTimeH,
+      overTimeH: overTimeH,
+      phase: phase,
+      latestRoute: recentDose?.route ?? latest?.route ?? 'oral',
+      currentReceptorR: currentR,
+      rawCurrentIntensity: rawCurrentIntensity,
+      rawPeakIntensity: rawPeakIntensity,
+      pdMode: s.pdMode,
+      targetGroup: s.targetGroup,
+      therapeuticLow: s.therapeuticLow,
+      therapeuticHigh: s.therapeuticHigh,
+      cautionLevel: s.cautionLevel,
+      currentSecondaryOccupancy: curSecOcc,
+      currentClinicalOnset: curOnset,
+    );
+  }).toList();
+
+  final activeDdiWarnings = evaluateActiveInteractions(
+    req.doses,
+    resolveDrug,
+    config: req.ddiConfig,
+    nowH: nowH,
+    weightKg: req.weightKg,
+  );
+
+  return PkpdRecomputeResponse(
+    generation: req.generation,
+    lastRecomputedGroupCount: lastRecomputedGroupCount,
+    rawResults: simList,
+    calibrationBands: bands,
+    summaries: summaries,
+    effectSeries: effList,
+    chartEffectSeries: chartEffectSeries,
+    effectSummaries: effectSummaries,
+    toleranceStates: toleranceStates,
+    activeDdiWarnings: activeDdiWarnings,
+  );
+}

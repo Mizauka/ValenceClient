@@ -58,19 +58,19 @@
 
 ## P2：客户端工具、边界安全与性能优化（`ValenceClient`）
 
-- [ ] **10. 对齐阿片 MME 换算表至单一 CDC 2022 标准**（`lib/ui/views/tools/tools_math.dart`）
-  - 当前混用了 CDC 2022（曲马多 0.2、氢吗啡酮 5.0）与 CDC 2016 美沙酮分段表（4/8/10/12），统一为 CDC 2022 指南（美沙酮 4.7）并补充美沙酮非线性药代动力学与禁止直接等镇痛轮换的四语警示说明。
+- [x] **10. 对齐阿片 MME 换算表至单一 CDC 2022 标准**（`lib/ui/views/tools/tools_math.dart`）
+  - 已移除混用的 CDC 2016 美沙酮分段表（4/8/10/12），统一采用 CDC 2022 指南系数（美沙酮 4.7）并补充美沙酮非线性药代动力学与禁止直接等镇痛轮换的四语警示说明。
 
-- [ ] **11. 改进客户端稳态计算器与体内清除 ETA**（`lib/ui/views/tools/tools_math.dart`、`lib/ui/views/insights/insights_models.dart`）
-  - `computeSteadyState` 支持可选吸收速率 $k_a$（Bateman 叠加与精确稳态峰/谷/达峰时间），避免口服/缓释药物峰谷比被 IV 瞬时模型高估。
-  - `computeInBodySnapshot` 的清除 ETA 改为直接扫描 `SimulationOutput` 未来曲线过阈值点（线性插值交点；若在 `simEndH` 仍未低于阈值则以终端半衰期解析外推兜底），准确支持酒精（米氏动力学）、贴片、储库注射与二房室药物。
+- [x] **11. 改进客户端稳态计算器与体内清除 ETA**（`lib/ui/views/tools/tools_math.dart`、`lib/ui/views/insights/insights_models.dart`）
+  - `computeSteadyState` 已支持可选吸收速率 $k_a$（Bateman 叠加、重根极限保护、flip-flop 主导半衰期与精确稳态峰/谷/达峰时间）及 UI 预设/输入。
+  - `computeInBodySnapshot` 的清除 ETA 已改为经 `estimateClearanceEtaFromCurve` 直接扫描 `SimulationOutput` 未来曲线过阈值点（含线性插值与截断尾部终端外推兜底）。
 
 - [ ] **12. 单位换算安全与跨途径负荷折算**（`ValencePKPD`: `units.dart`、`pharmacological_snapshot.dart`、`ddi.dart`）
   - `convertConcentration` 在 `molecularWeight <= 0` 时不再静默回退到雌二醇分子量 `272.38`，改为显式提示/拒绝摩尔换算。
   - 24h 累计负荷与 DDI 剂量加权跨途径汇总时，按途径生物利用度或等效口服系数折算后再对比分级。
 
-- [ ] **13. 原生端 PK/PD 重算管线迁移至常驻 Worker Isolate**（`lib/state/engine_store.dart`）
-  - 将 `simulatePk` + `simulateEffectSeries` + `computeToleranceStates` + `evaluateActiveInteractions` 整体卸载至后台常驻 Isolate（带单调版本号防乱序，条件导入区分原生 IO 与 Web/调试/测试同步回退），消除长历史记录下编辑触发的 UI 主线程卡顿。
+- [x] **13. 原生端 PK/PD 重算管线迁移至常驻 Worker Isolate**（`lib/state/engine_store.dart`、`lib/state/pkpd_recompute_pipeline.dart`、`lib/state/pkpd_recompute_worker*.dart`）
+  - 将 `simulatePk` + `simulateEffectSeries` + `computeToleranceStates` + `evaluateActiveInteractions` 整体卸载至后台常驻 Isolate（带单调版本号防乱序、在途脏组自动合并，条件导出区分原生 IO 与 Web/调试/测试同步回退），消除长历史记录下编辑触发的 UI 主线程卡顿。
 
 ---
 

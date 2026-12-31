@@ -50,12 +50,197 @@ mixin _EngineStoreMutationsMixin on _EngineStoreBase {
     return installLibrary(loaded);
   }
 
+  String? _normalizeSourceUrlKey(String? url) {
+    if (url == null) return null;
+    final trimmed = url.trim().toLowerCase().replaceAll(RegExp(r'/+$'), '');
+    return trimmed.isEmpty ? null : trimmed;
+  }
+
+  String _pendingEventDedupKey(Map<String, dynamic> ev) {
+    final id = ev['id']?.toString().trim() ?? '';
+    if (id.isNotEmpty) return 'id:$id';
+    return 'sig:${ev['ester']}|${ev['timeH']}|${ev['doseMG']}|${ev['route']}';
+  }
+
+  bool _mergePendingLegacyDoseEvents(Iterable<Map<String, dynamic>> incoming) {
+    final existingKeys = {
+      for (final ev in _pendingLegacyDoseEvents) _pendingEventDedupKey(ev),
+    };
+    var added = false;
+    for (final raw in incoming) {
+      final copy = Map<String, dynamic>.from(raw);
+      final key = _pendingEventDedupKey(copy);
+      if (existingKeys.add(key)) {
+        _pendingLegacyDoseEvents.add(copy);
+        added = true;
+      }
+    }
+    return added;
+  }
+
+  int _tryResolvePendingLegacyDosesInMemory() {
+    if (_pendingLegacyDoseEvents.isEmpty) return 0;
+    final snapshot = List<Map<String, dynamic>>.of(_pendingLegacyDoseEvents);
+    final res = EnginePersistence.ingestDoseEventsSafely(snapshot, _engine);
+    if (res.imported == 0 && res.deferredEvents.length == snapshot.length) {
+      return 0;
+    }
+    _pendingLegacyDoseEvents
+      ..clear()
+      ..addAll(res.deferredEvents);
+    return res.imported;
+  }
+
+  Future<void> _persistPendingRecoveryKv() {
+    final db = _db;
+    if (db == null || db.isClosed) return Future<void>.value();
+    final pendingLibsJson = _pendingLibraryRestores.isEmpty
+        ? null
+        : jsonEncode([for (final r in _pendingLibraryRestores) r.toJson()]);
+    final pendingDosesJson = _pendingLegacyDoseEvents.isEmpty
+        ? null
+        : jsonEncode({'events': _pendingLegacyDoseEvents});
+    return _writeQueue.enqueue(() async {
+      if (db.isClosed) return;
+      try {
+        if (pendingLibsJson == null) {
+          await db.deleteKv(ValenceDatabase.kvPendingLibraryRestores);
+        } else {
+          await db.setKv(
+            ValenceDatabase.kvPendingLibraryRestores,
+            pendingLibsJson,
+          );
+        }
+        if (pendingDosesJson == null) {
+          await db.deleteKv(LegacyPrefsMigration.kvPendingLegacyDosesJson);
+        } else {
+          await db.setKv(
+            LegacyPrefsMigration.kvPendingLegacyDosesJson,
+            pendingDosesJson,
+          );
+        }
+      } on Object catch (e) {
+        if (db.isClosed) return;
+        appLog('EngineStore._persistPendingRecoveryKv failed: $e');
+        onPersistenceError?.call('persistPendingRecoveryKv', e);
+      }
+    });
+  }
+
+  /// Imports the optional `drugLibraries` backup slice (§20.10).
+  ///
+  /// Matching already-installed libraries receive their backed-up enabled
+  /// flags and dataset selections; libraries not yet installed are queued in
+  /// [pendingLibraryRestores] for one-click URL restore or local re-import.
+  Future<int> importBackupLibraryRefs(List<dynamic> rawList) async {
+    var librariesModified = false;
+    var pendingModified = false;
+    var pendingQueued = 0;
+
+    for (final raw in rawList) {
+      final ref = BackupDrugLibraryRef.fromJson(raw);
+      if (ref == null) continue;
+      final installedIdx = _installedLibraries.indexWhere(
+        (l) => l.id == ref.id,
+      );
+      if (installedIdx >= 0) {
+        final existing = _installedLibraries[installedIdx];
+        final validIds = {for (final ds in existing.datasets) ds.manifest.id};
+        final nextEnabledIds = ref.enabledDatasetIds
+            .where(validIds.contains)
+            .toSet();
+        _installedLibraries[installedIdx] = existing.copyWith(
+          enabled: ref.enabled,
+          enabledDatasetIds: nextEnabledIds.isNotEmpty
+              ? Set.unmodifiable(nextEnabledIds)
+              : existing.enabledDatasetIds,
+          updatedAtMs: DateTime.now().millisecondsSinceEpoch,
+        );
+        librariesModified = true;
+        final beforePending = _pendingLibraryRestores.length;
+        _pendingLibraryRestores.removeWhere((p) => p.id == ref.id);
+        if (_pendingLibraryRestores.length != beforePending) {
+          pendingModified = true;
+        }
+      } else {
+        final pendingIdx = _pendingLibraryRestores.indexWhere(
+          (p) => p.id == ref.id,
+        );
+        if (pendingIdx >= 0) {
+          _pendingLibraryRestores[pendingIdx] = ref;
+        } else {
+          _pendingLibraryRestores.add(ref);
+        }
+        pendingModified = true;
+        pendingQueued++;
+      }
+    }
+
+    if (librariesModified) {
+      _rebuildActiveCatalog();
+      final resolvedDoses = _tryResolvePendingLegacyDosesInMemory();
+      _recompute();
+      _notify();
+      await _persistSlices(
+        drugLibraries: true,
+        doses: resolvedDoses > 0,
+        syncFolder: resolvedDoses > 0,
+      );
+      await _persistPendingRecoveryKv();
+    } else if (pendingModified) {
+      _notify();
+      await _persistPendingRecoveryKv();
+    }
+    return pendingQueued;
+  }
+
+  /// Restores a queued URL-backed library from [pendingLibraryRestores],
+  /// preserving the backed-up dataset toggles and auto-resolving any deferred
+  /// legacy `ester`-only doses (§20.10).
+  Future<InstalledDrugLibrary> restorePendingLibrary(
+    String libraryId, {
+    http.Client? client,
+  }) async {
+    final idx = _pendingLibraryRestores.indexWhere((r) => r.id == libraryId);
+    if (idx < 0) {
+      throw StateError('Pending drug library "$libraryId" not found');
+    }
+    final ref = _pendingLibraryRestores[idx];
+    if (!ref.canRestoreFromUrl) {
+      throw StateError(
+        'Pending drug library "${ref.name}" has no remote URL; import locally',
+      );
+    }
+    return installLibraryFromUrl(ref.sourceUrl!, client: client);
+  }
+
+  /// Dismisses a pending backup library restore prompt without affecting user
+  /// doses.
+  Future<void> dismissPendingLibraryRestore(String libraryId) async {
+    final before = _pendingLibraryRestores.length;
+    _pendingLibraryRestores.removeWhere((r) => r.id == libraryId);
+    if (_pendingLibraryRestores.length == before) return;
+    _notify();
+    await _persistPendingRecoveryKv();
+  }
+
   /// Installs or overwrites an [InstalledDrugLibrary] by its `id`, rebuilds
-  /// the active engine catalog (drugs, DDI, package inserts), and persists to
-  /// the encrypted Drift database.
+  /// the active engine catalog (drugs, DDI, package inserts), auto-resolves
+  /// any deferred legacy doses, and persists to the encrypted Drift database.
   Future<InstalledDrugLibrary> installLibrary(
     InstalledDrugLibrary library,
   ) async {
+    final normalizedLibUrl = _normalizeSourceUrlKey(library.sourceUrl);
+    BackupDrugLibraryRef? matchedPending;
+    for (final p in _pendingLibraryRestores) {
+      if (p.id == library.id ||
+          (normalizedLibUrl != null &&
+              _normalizeSourceUrlKey(p.sourceUrl) == normalizedLibUrl)) {
+        matchedPending = p;
+        break;
+      }
+    }
+
     final idx = _installedLibraries.indexWhere((l) => l.id == library.id);
     late final InstalledDrugLibrary saved;
     if (idx >= 0) {
@@ -85,15 +270,50 @@ mixin _EngineStoreMutationsMixin on _EngineStoreBase {
         updatedAtMs: DateTime.now().millisecondsSinceEpoch,
       );
       _installedLibraries[idx] = saved;
+    } else if (matchedPending != null) {
+      final validDatasetIds = {
+        for (final ds in library.datasets) ds.manifest.id,
+      };
+      final restoredEnabledIds = matchedPending.enabledDatasetIds
+          .where(validDatasetIds.contains)
+          .toSet();
+      saved = library.copyWith(
+        enabled: matchedPending.enabled,
+        enabledDatasetIds: restoredEnabledIds.isNotEmpty
+            ? Set.unmodifiable(restoredEnabledIds)
+            : library.enabledDatasetIds,
+      );
+      _installedLibraries.add(saved);
     } else {
       saved = library;
       _installedLibraries.add(saved);
     }
 
+    var pendingChanged = false;
+    if (matchedPending != null) {
+      final before = _pendingLibraryRestores.length;
+      _pendingLibraryRestores.removeWhere(
+        (p) =>
+            p.id == library.id ||
+            p.id == matchedPending!.id ||
+            (normalizedLibUrl != null &&
+                _normalizeSourceUrlKey(p.sourceUrl) == normalizedLibUrl),
+      );
+      pendingChanged = _pendingLibraryRestores.length != before;
+    }
+
     _rebuildActiveCatalog();
+    final resolvedDoses = _tryResolvePendingLegacyDosesInMemory();
     _recompute();
     _notify();
-    await _persistSlices(drugLibraries: true);
+    await _persistSlices(
+      drugLibraries: true,
+      doses: resolvedDoses > 0,
+      syncFolder: resolvedDoses > 0,
+    );
+    if (pendingChanged || resolvedDoses > 0) {
+      await _persistPendingRecoveryKv();
+    }
     return saved;
   }
 
@@ -125,9 +345,17 @@ mixin _EngineStoreMutationsMixin on _EngineStoreBase {
       updatedAtMs: DateTime.now().millisecondsSinceEpoch,
     );
     _rebuildActiveCatalog();
+    final resolvedDoses = _tryResolvePendingLegacyDosesInMemory();
     _recompute();
     _notify();
-    await _persistSlices(drugLibraries: true);
+    await _persistSlices(
+      drugLibraries: true,
+      doses: resolvedDoses > 0,
+      syncFolder: resolvedDoses > 0,
+    );
+    if (resolvedDoses > 0) {
+      await _persistPendingRecoveryKv();
+    }
   }
 
   /// Enables or disables a specific dataset inside an installed drug library.
@@ -147,9 +375,17 @@ mixin _EngineStoreMutationsMixin on _EngineStoreBase {
       updatedAtMs: DateTime.now().millisecondsSinceEpoch,
     );
     _rebuildActiveCatalog();
+    final resolvedDoses = _tryResolvePendingLegacyDosesInMemory();
     _recompute();
     _notify();
-    await _persistSlices(drugLibraries: true);
+    await _persistSlices(
+      drugLibraries: true,
+      doses: resolvedDoses > 0,
+      syncFolder: resolvedDoses > 0,
+    );
+    if (resolvedDoses > 0) {
+      await _persistPendingRecoveryKv();
+    }
   }
 
   /// Permanently removes an installed drug library without deleting user doses.
@@ -294,9 +530,21 @@ mixin _EngineStoreMutationsMixin on _EngineStoreBase {
   Future<DrugRecord> addDrug(Map<String, dynamic> rawDrug) async {
     final rec = _engine.registerDrug(rawDrug);
     _userCustomDrugs[rec.drugId] = rec;
-    _recompute(dirtyGroups: {resolveDrugGroupId(rec)});
+    final resolvedDoses = _tryResolvePendingLegacyDosesInMemory();
+    _recompute(
+      dirtyGroups: resolvedDoses > 0 ? null : {resolveDrugGroupId(rec)},
+    );
     _notify();
-    unawaited(_persistSlices(customDrugs: true, syncFolder: true));
+    unawaited(
+      _persistSlices(
+        customDrugs: true,
+        doses: resolvedDoses > 0,
+        syncFolder: true,
+      ),
+    );
+    if (resolvedDoses > 0) {
+      unawaited(_persistPendingRecoveryKv());
+    }
     return rec;
   }
 
@@ -389,11 +637,16 @@ mixin _EngineStoreMutationsMixin on _EngineStoreBase {
   }
 
   Future<int> clearAllDoses() async {
-    final count = _doses.length;
+    final count = _doses.length + _pendingLegacyDoseEvents.length;
+    final hadPending = _pendingLegacyDoseEvents.isNotEmpty;
     _engine.clearDoses();
+    _pendingLegacyDoseEvents.clear();
     _recompute();
     _notify();
     await _persistSlices(doses: true, syncFolder: true);
+    if (hadPending) {
+      await _persistPendingRecoveryKv();
+    }
     return count;
   }
 
@@ -636,6 +889,14 @@ mixin _EngineStoreMutationsMixin on _EngineStoreBase {
 
     var dosesImported = 0;
     var skippedDoses = 0;
+    var deferredDoses = 0;
+    var pendingRecoveryDirty = false;
+    if (drugsImported > 0) {
+      final resolvedPrev = _tryResolvePendingLegacyDosesInMemory();
+      if (resolvedPrev > 0) {
+        pendingRecoveryDirty = true;
+      }
+    }
     if (data['events'] is List) {
       final doseRes = EnginePersistence.ingestDoseEventsSafely(
         data['events'] as List,
@@ -643,6 +904,11 @@ mixin _EngineStoreMutationsMixin on _EngineStoreBase {
       );
       dosesImported = doseRes.imported;
       skippedDoses = doseRes.skipped;
+      deferredDoses = doseRes.deferredEvents.length;
+      if (doseRes.deferredEvents.isNotEmpty) {
+        _mergePendingLegacyDoseEvents(doseRes.deferredEvents);
+        pendingRecoveryDirty = true;
+      }
       warnings.addAll(doseRes.warnings);
     }
 
@@ -684,6 +950,9 @@ mixin _EngineStoreMutationsMixin on _EngineStoreBase {
     _recompute();
     _notify();
     await _persistAll();
+    if (pendingRecoveryDirty) {
+      await _persistPendingRecoveryKv();
+    }
     return BackupImportReport(
       doses: dosesImported,
       drugs: drugsImported,
@@ -691,6 +960,7 @@ mixin _EngineStoreMutationsMixin on _EngineStoreBase {
       repairedDrugs: repairedDrugs,
       skippedDrugs: skippedDrugs,
       skippedDoses: skippedDoses,
+      deferredDoses: deferredDoses,
       sourceVersion: validated.sourceVersion,
       warnings: List.unmodifiable(warnings),
     );

@@ -265,6 +265,8 @@ class _SteadyStateCalculatorViewState extends State<SteadyStateCalculatorView> {
   final TextEditingController _tauCtrl = TextEditingController(text: '24');
   final TextEditingController _hlCtrl = TextEditingController(text: '36');
   final TextEditingController _bioCtrl = TextEditingController(text: '100');
+  final TextEditingController _kaCtrl = TextEditingController();
+  String _selectedDrugId = '';
 
   @override
   void dispose() {
@@ -272,6 +274,7 @@ class _SteadyStateCalculatorViewState extends State<SteadyStateCalculatorView> {
     _tauCtrl.dispose();
     _hlCtrl.dispose();
     _bioCtrl.dispose();
+    _kaCtrl.dispose();
     super.dispose();
   }
 
@@ -281,20 +284,30 @@ class _SteadyStateCalculatorViewState extends State<SteadyStateCalculatorView> {
     final t = context.vl;
 
     return ListenableBuilder(
-      listenable: ctrl.locale,
+      listenable: Listenable.merge([ctrl.engine, ctrl.prefs, ctrl.locale]),
       builder: (context, _) {
         final it = ctrl.messages.insightsTools;
         final loc = ctrl.locale.locale;
+        final presetDrugs = [
+          for (final d in ctrl.engine.allDrugs)
+            if (ctrl.isDrugVisible(d) && extractDrugHalfLifeH(d) != null) d,
+        ].take(60).toList();
+
         final dose = double.tryParse(_doseCtrl.text.trim()) ?? 0;
         final tau = double.tryParse(_tauCtrl.text.trim()) ?? 0;
         final hl = double.tryParse(_hlCtrl.text.trim()) ?? 0;
         final bio = ((double.tryParse(_bioCtrl.text.trim()) ?? 100) / 100.0)
             .clamp(0.01, 1.0);
+        final rawKa = double.tryParse(_kaCtrl.text.trim());
+        final ka = (rawKa != null && rawKa.isFinite && rawKa > 0)
+            ? rawKa
+            : null;
         final res = computeSteadyState(
           doseMg: dose,
           intervalH: tau,
           halfLifeH: hl,
           bioavailability: bio,
+          absorptionRateKa: ka,
         );
 
         return Column(
@@ -302,6 +315,47 @@ class _SteadyStateCalculatorViewState extends State<SteadyStateCalculatorView> {
           children: [
             if (!widget.inSheet) ...[
               WorkspaceViewHeader(title: it.toolSteadyStateTitle),
+              const SizedBox(height: 10),
+            ],
+            if (presetDrugs.isNotEmpty) ...[
+              _ToolFieldLabel(it.hlPresetDrugLabel),
+              VlSelect<String>(
+                value: _selectedDrugId,
+                options: [
+                  const VlSelectOption(value: '', label: '—'),
+                  for (final d in presetDrugs)
+                    VlSelectOption(
+                      value: d.drugId,
+                      label:
+                          '${getDrugPrimaryName(d, loc)} (${formatCompactDurationH(extractDrugHalfLifeH(d)!, loc)})',
+                    ),
+                ],
+                onChanged: (id) {
+                  setState(() {
+                    _selectedDrugId = id;
+                    final d = ctrl.engine.getDrug(id);
+                    if (d == null) return;
+                    final h = extractDrugHalfLifeH(d);
+                    if (h != null) {
+                      _hlCtrl.text = h >= 10
+                          ? h.toStringAsFixed(1)
+                          : h.toStringAsFixed(2);
+                    }
+                    final b = d.parameters['bioavailability'];
+                    if (b != null && b.isFinite && b > 0 && b <= 1.0) {
+                      _bioCtrl.text = (b * 100).round().toString();
+                    }
+                    final drugKa = d.parameters['ka'];
+                    if (drugKa != null && drugKa.isFinite && drugKa > 0) {
+                      _kaCtrl.text = drugKa >= 10
+                          ? drugKa.toStringAsFixed(1)
+                          : drugKa.toStringAsFixed(2);
+                    } else {
+                      _kaCtrl.clear();
+                    }
+                  });
+                },
+              ),
               const SizedBox(height: 10),
             ],
             Row(
@@ -377,6 +431,18 @@ class _SteadyStateCalculatorViewState extends State<SteadyStateCalculatorView> {
                   ),
                 ),
               ],
+            ),
+            const SizedBox(height: 10),
+            _ToolFieldLabel(it.ssAbsorptionRateLabel),
+            VlInput(
+              key: const ValueKey('tool-ss-ka-input'),
+              controller: _kaCtrl,
+              clearable: true,
+              placeholder: it.ssAbsorptionRatePlaceholder,
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              onChanged: (_) => setState(() {}),
             ),
             const SizedBox(height: 14),
             Row(
@@ -454,6 +520,13 @@ class _SteadyStateCalculatorViewState extends State<SteadyStateCalculatorView> {
                     it.ssAvgBodyAmount,
                     '${formatDoseAmount(res.avgBodyMg)} mg',
                   ),
+                  if (res.tMaxSteadyH != null) ...[
+                    Container(height: 1, color: t.dividerHairline),
+                    _KeyValRow(
+                      it.ssTmaxSteady,
+                      formatCompactDurationH(res.tMaxSteadyH!, loc),
+                    ),
+                  ],
                   Container(height: 1, color: t.dividerHairline),
                   _KeyValRow(
                     it.ssLoadingRef,
