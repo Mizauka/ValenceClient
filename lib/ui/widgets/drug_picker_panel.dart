@@ -5,6 +5,7 @@ import 'package:valance_ui/valance_ui.dart';
 import '../../engine/index.dart';
 import '../../i18n/i18n.dart';
 import '../../state/app_scope.dart';
+import 'custom_drug_sets_panel.dart';
 import 'drug_library_categories.dart';
 
 /// Shared substance picker used by both DoseFormView and PlanEditorView.
@@ -58,10 +59,13 @@ class _DrugPickerPanelState extends State<DrugPickerPanel> {
       listenable: Listenable.merge([ctrl.engine, ctrl.prefs, ctrl.locale]),
       builder: (context, _) {
         final msg = ctrl.messages;
+        final dlm = msg.drugLibraries;
         final df = msg.doseForm;
         final loc = ctrl.locale.locale;
         final visibleJournalGroups = ctrl.prefs.enabledJournalGroups;
-        final allowJournal = visibleJournalGroups.isNotEmpty;
+        final allowJournal = ctrl.engine.allDrugs.any(
+          (d) => d.source == DrugSource.journal && ctrl.isDrugVisible(d),
+        );
         if (!allowJournal && _activeSource == 'journal') {
           _activeSource = 'all';
         }
@@ -86,6 +90,7 @@ class _DrugPickerPanelState extends State<DrugPickerPanel> {
           loc: loc,
           msg: msg,
         );
+        final isCompletelyEmpty = ctrl.engine.allDrugs.isEmpty && q.isEmpty;
 
         final content = Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -136,12 +141,34 @@ class _DrugPickerPanelState extends State<DrugPickerPanel> {
                     ? Center(
                         child: Padding(
                           padding: const EdgeInsets.all(16),
-                          child: Text(
-                            widget.emptyText ?? msg.library.emptyTitle,
-                            style: TextStyle(
-                              color: t.textMuted,
-                              fontSize: scale.fontSm,
-                            ),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                isCompletelyEmpty
+                                    ? dlm.emptyLibraryCtaTitle
+                                    : (widget.emptyText ??
+                                          msg.library.emptyTitle),
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  color: t.textMuted,
+                                  fontSize: scale.fontSm,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              if (isCompletelyEmpty) ...[
+                                const SizedBox(height: 10),
+                                VlButton(
+                                  size: VlButtonSize.sm,
+                                  variant: VlButtonVariant.primary,
+                                  shape: VlButtonShape.morph,
+                                  icon: 'download',
+                                  onPressed: () =>
+                                      showDrugLibrariesDialog(context, ctrl),
+                                  child: Text(dlm.openLibraryManagerBtn),
+                                ),
+                              ],
+                            ],
                           ),
                         ),
                       )

@@ -299,35 +299,31 @@ void main() {
           findsOneWidget,
         );
 
-        // Step 4 -> Step 5 (Substance Libraries + Per-Library Disclaimers)
+        // Step 4 -> Step 5 (External Drug Libraries: URL input + ZIP/JSON import)
         await t.tap(find.byKey(const ValueKey('onboarding-next-btn')));
         await t.pumpAndSettle();
         expect(
           find.byKey(const ValueKey('onboarding-step-libraries')),
           findsOneWidget,
         );
-
-        // Toggling 'prescription' ON shows its dedicated disclaimer BEFORE enabling
-        final rxSwitch = find.byKey(
-          const ValueKey('onboarding-lib-switch-prescription'),
+        expect(
+          find.byKey(const ValueKey('drug-library-url-input')),
+          findsOneWidget,
         );
-        await t.ensureVisible(rxSwitch);
-        await t.tap(rxSwitch);
-        await t.pumpAndSettle();
-        expect(find.text('一般处方精神类药物'), findsWidgets);
-        // Cancel -> remains OFF
-        await t.tap(find.text('取消'));
-        await t.pumpAndSettle();
-        expect(c.prefs.isJournalGroupEnabled(JournalGroup.prescription), isFalse);
+        expect(
+          find.byKey(const ValueKey('drug-library-add-url-btn')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const ValueKey('drug-library-import-zip-btn')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const ValueKey('drug-libraries-empty-state')),
+          findsOneWidget,
+        );
 
-        // Tap again -> Confirm -> turns ON!
-        await t.tap(rxSwitch);
-        await t.pumpAndSettle();
-        await t.tap(find.text('我理解并继续'));
-        await t.pumpAndSettle();
-        expect(c.prefs.isJournalGroupEnabled(JournalGroup.prescription), isTrue);
-
-        // Finish onboarding -> workbench unlocks
+        // Finish onboarding with empty libraries -> workbench unlocks cleanly
         await t.tap(find.byKey(const ValueKey('onboarding-finish-btn')));
         await t.pumpAndSettle();
         expect(c.prefs.needsOnboarding, isFalse);

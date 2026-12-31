@@ -259,11 +259,6 @@ class _DrugPackageInsertCardState extends State<DrugPackageInsertCard> {
       _loading = false;
       return;
     }
-    if (PackageInsertRepository.shardKeyForDrug(widget.drug) == null) {
-      _insert = null;
-      _loading = false;
-      return;
-    }
     _insert = null;
     _loading = true;
     final requestedId = widget.drug.drugId;
@@ -293,10 +288,6 @@ class _DrugPackageInsertCardState extends State<DrugPackageInsertCard> {
     final t = context.vl;
     final scale = context.vlScale;
     final msg = widget.msg;
-
-    if (PackageInsertRepository.shardKeyForDrug(widget.drug) == null) {
-      return const SizedBox.shrink();
-    }
 
     final insert = _insert;
     if (!_loading && (insert == null || !insert.hasContent)) {

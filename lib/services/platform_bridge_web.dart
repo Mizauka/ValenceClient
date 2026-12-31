@@ -24,6 +24,19 @@ class PlatformBridge {
     ),
   ];
 
+  static const List<XTypeGroup> libraryArchiveTypeGroups = <XTypeGroup>[
+    XTypeGroup(
+      label: 'Valence Drug Library (ZIP / JSON)',
+      extensions: <String>['zip', 'json'],
+      mimeTypes: <String>[
+        'application/zip',
+        'application/x-zip-compressed',
+        'application/json',
+        'text/plain',
+      ],
+    ),
+  ];
+
   static String _mimeFor(String filename) {
     final lower = filename.toLowerCase();
     if (lower.endsWith('.json')) return 'application/json;charset=utf-8';
@@ -94,6 +107,25 @@ class PlatformBridge {
       return PickedTextFile(name: file.name, content: text);
     } on Object catch (e) {
       appLog('PlatformBridge(web).pickJsonFile failed: $e');
+      return null;
+    }
+  }
+
+  Future<PickedBinaryFile?> pickLibraryArchiveFile() async {
+    try {
+      XFile? file;
+      try {
+        file = await openFile(acceptedTypeGroups: libraryArchiveTypeGroups);
+      } on ArgumentError {
+        file = await openFile();
+      } on PlatformException {
+        file = await openFile();
+      }
+      if (file == null) return null;
+      final bytes = await file.readAsBytes();
+      return PickedBinaryFile(name: file.name, bytes: bytes);
+    } on Object catch (e) {
+      appLog('PlatformBridge(web).pickLibraryArchiveFile failed: $e');
       return null;
     }
   }

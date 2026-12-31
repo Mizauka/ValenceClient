@@ -61,7 +61,7 @@ class DbCustomDrugs extends Table {
   Set<Column<Object>> get primaryKey => {drugId};
 }
 
-/// Imported custom drug sets grouped by set name.
+/// Imported custom drug sets grouped by set name (legacy; migrated to [DbDrugLibraries]).
 @DataClassName('DbCustomDrugSetRow')
 class DbCustomDrugSets extends Table {
   TextColumn get setName => text()();
@@ -69,6 +69,29 @@ class DbCustomDrugSets extends Table {
 
   @override
   Set<Column<Object>> get primaryKey => {setName};
+}
+
+/// Installed external drug libraries imported via repository URL, ZIP archive,
+/// or JSON file (§10.9, §30.9).
+@DataClassName('DbDrugLibraryRow')
+class DbDrugLibraries extends Table {
+  TextColumn get id => text()();
+  TextColumn get name => text()();
+  TextColumn get version => text().withDefault(const Constant('1.0.0'))();
+  TextColumn get description => text().withDefault(const Constant(''))();
+  TextColumn get sourceUrl => text().nullable()();
+  TextColumn get sourceKind => text().withDefault(const Constant('zip'))();
+  BoolColumn get enabled => boolean().withDefault(const Constant(true))();
+  TextColumn get manifestJson => text()();
+  TextColumn get payloadJson => text()();
+  TextColumn get enabledDatasetIdsJson =>
+      text().withDefault(const Constant('[]'))();
+  IntColumn get drugCount => integer().withDefault(const Constant(0))();
+  IntColumn get installedAtMs => integer()();
+  IntColumn get updatedAtMs => integer()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
 }
 
 /// Recurring weekly medication plans and schedule slots.
@@ -162,6 +185,7 @@ class DbEncryptedKv extends Table {
     DbDoses,
     DbCustomDrugs,
     DbCustomDrugSets,
+    DbDrugLibraries,
     DbPlans,
     DbFeelings,
     DbInventoryItems,
@@ -207,12 +231,17 @@ class ValenceDatabase extends _$ValenceDatabase {
   static const String kvLegacyMigrationDone = 'legacy_prefs_migrated_v1';
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
     onCreate: (m) async {
       await m.createAll();
+    },
+    onUpgrade: (m, from, to) async {
+      if (from < 2) {
+        await m.createTable(dbDrugLibraries);
+      }
     },
   );
 
@@ -321,6 +350,37 @@ class ValenceDatabase extends _$ValenceDatabase {
   Future<void> replaceAllCustomDrugSets(
     List<DbCustomDrugSetsCompanion> rows,
   ) => transaction(() => replaceAllCustomDrugSetsInTx(rows));
+
+  // ---- Installed Drug Libraries ----
+
+  Future<List<DbDrugLibraryRow>> loadDrugLibraries() {
+    return (select(
+      dbDrugLibraries,
+    )..orderBy([(t) => OrderingTerm.asc(t.installedAtMs)])).get();
+  }
+
+  Future<void> upsertDrugLibrary(DbDrugLibrariesCompanion row) {
+    return into(dbDrugLibraries).insertOnConflictUpdate(row);
+  }
+
+  Future<void> deleteDrugLibrary(String libraryId) {
+    return (delete(dbDrugLibraries)..where((t) => t.id.equals(libraryId))).go();
+  }
+
+  Future<void> replaceAllDrugLibrariesInTx(
+    List<DbDrugLibrariesCompanion> rows,
+  ) async {
+    await delete(dbDrugLibraries).go();
+    if (rows.isNotEmpty) {
+      await batch((b) {
+        b.insertAllOnConflictUpdate(dbDrugLibraries, rows);
+      });
+    }
+  }
+
+  Future<void> replaceAllDrugLibraries(
+    List<DbDrugLibrariesCompanion> rows,
+  ) => transaction(() => replaceAllDrugLibrariesInTx(rows));
 
   // ---- Plans ----
 
@@ -463,6 +523,7 @@ class ValenceDatabase extends _$ValenceDatabase {
       await delete(dbDoses).go();
       await delete(dbCustomDrugs).go();
       await delete(dbCustomDrugSets).go();
+      await delete(dbDrugLibraries).go();
       await delete(dbPlans).go();
       await delete(dbFeelings).go();
       await delete(dbInventoryItems).go();

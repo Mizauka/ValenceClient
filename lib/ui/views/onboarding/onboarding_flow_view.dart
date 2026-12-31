@@ -3,19 +3,18 @@ import 'dart:async' show unawaited;
 import 'package:material_ui/material_ui.dart';
 import 'package:valance_ui/valance_ui.dart';
 
-import '../../../engine/index.dart' show JournalGroup;
 import '../../../i18n/i18n.dart';
 import '../../../state/app_preferences_store.dart';
 import '../../../state/app_scope.dart';
+import '../../widgets/custom_drug_sets_panel.dart';
 import '../../widgets/emergency_help_sheet.dart';
-import '../../widgets/journal_library_settings.dart';
 
 /// Full-screen, sharp-corner first-launch & version-upgrade setup wizard:
 /// 1. General Disclaimer (full-screen, mandatory before entering the app)
 /// 2. Theme & Appearance (language, light/dark/system, accent, palette)
 /// 3. Usage Focus / Tendency (Hybrid vs Mood)
 /// 4. Feature Toggles (home style, timeline cards, effect/tolerance, auto-deduct)
-/// 5. Substance Libraries (per-library disclaimer confirmation before enabling)
+/// 5. Drug Libraries (optional: add via repository URL / ZIP / JSON, or start empty)
 class OnboardingFlowView extends StatefulWidget {
   const OnboardingFlowView({super.key});
 
@@ -26,7 +25,6 @@ class OnboardingFlowView extends StatefulWidget {
 class _OnboardingFlowViewState extends State<OnboardingFlowView> {
   int _step = 0;
   int _direction = 1;
-  bool _loadingLibrary = false;
 
   int _totalStepsFor(AppPreferencesStore prefs) =>
       prefs.isFeelingsOnlyMode ? 4 : 5;
@@ -38,96 +36,6 @@ class _OnboardingFlowViewState extends State<OnboardingFlowView> {
       _direction = clamped > _step ? 1 : -1;
       _step = clamped;
     });
-  }
-
-  Future<void> _showCoreLibraryDisclaimer(
-    BuildContext context,
-    ValenceAppController ctrl,
-  ) async {
-    final oi = ctrl.messages.onboardingInventory;
-    await showVlDialog<void>(
-      context: context,
-      title: oi.coreLibraryTitle,
-      description: oi.coreLibrarySubtitle,
-      tone: VlDialogTone.primary,
-      maxWidth: 500,
-      builder: (dlgCtx) {
-        final t = dlgCtx.vl;
-        final scale = dlgCtx.vlScale;
-        return SingleChildScrollView(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              for (
-                var i = 0;
-                i < oi.coreLibraryDisclaimerPoints.length;
-                i++
-              ) ...[
-                if (i > 0) const SizedBox(height: 8),
-                Container(
-                  color: t.bgSurface,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 9,
-                  ),
-                  child: Text(
-                    oi.coreLibraryDisclaimerPoints[i],
-                    style: TextStyle(
-                      color: t.textSecondary,
-                      fontSize: scale.fontSm,
-                      height: 1.5,
-                    ),
-                  ),
-                ),
-              ],
-            ],
-          ),
-        );
-      },
-      footerBuilder: (dlgCtx) => VlButton(
-        variant: VlButtonVariant.primary,
-        onPressed: () => Navigator.of(dlgCtx).pop(),
-        child: Text(ctrl.messages.disclaimer.generalCloseBtn),
-      ),
-    );
-  }
-
-  Future<void> _toggleJournalGroup(
-    BuildContext context,
-    ValenceAppController ctrl,
-    JournalGroup group,
-    bool nextValue,
-  ) async {
-    if (_loadingLibrary) return;
-    if (!nextValue) {
-      ctrl.prefs.setJournalGroupEnabled(group, false);
-      return;
-    }
-    // Always display this specific substance library's disclaimer BEFORE
-    // enabling it during onboarding.
-    final accepted = await confirmJournalGroupDisclaimer(
-      context,
-      ctrl,
-      group,
-    );
-    if (!accepted || !mounted) return;
-    setState(() => _loadingLibrary = true);
-    try {
-      final loaded = await ctrl.engine.ensureJournalGroupLoaded(group);
-      if (!loaded) {
-        if (mounted) {
-          ctrl.toast.show(
-            ctrl.messages.errors.unknownError,
-            tone: VlToastTone.error,
-          );
-        }
-        return;
-      }
-      ctrl.prefs.setJournalGroupEnabled(group, true);
-    } finally {
-      if (mounted) setState(() => _loadingLibrary = false);
-    }
   }
 
   @override
@@ -356,7 +264,6 @@ class _OnboardingFlowViewState extends State<OnboardingFlowView> {
                   size: VlButtonSize.md,
                   block: true,
                   icon: 'check',
-                  disabled: _loadingLibrary,
                   onPressed: ctrl.prefs.completeOnboarding,
                   child: Text(oi.finishBtn),
                 ),
@@ -650,133 +557,35 @@ class _OnboardingFlowViewState extends State<OnboardingFlowView> {
   Widget _buildLibrariesStep(BuildContext context, ValenceAppController ctrl) {
     final t = context.vl;
     final scale = context.vlScale;
-    final oi = ctrl.messages.onboardingInventory;
-    final loc = ctrl.locale.locale;
-    final groups = <JournalGroup>[
-      JournalGroup.common,
-      JournalGroup.prescription,
-      JournalGroup.chinaClass2,
-      JournalGroup.chinaClass1,
-    ];
+    final dlm = ctrl.messages.drugLibraries;
 
     return Column(
       key: const ValueKey('onboarding-step-libraries'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
-          oi.librariesSubtitle,
+          dlm.onboardingLibrariesIntro,
           style: TextStyle(
             color: t.textSecondary,
             fontSize: scale.fontSm,
             height: 1.5,
           ),
         ),
-        const SizedBox(height: 10),
-        Container(
-          color: t.warning.soft,
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Padding(
-                padding: const EdgeInsets.only(top: 2),
-                child: VlIcon('warning', size: 15, color: t.warning.text),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  oi.librariesGateNotice,
-                  style: TextStyle(
-                    color: t.warning.text,
-                    fontSize: scale.fontXs,
-                    fontWeight: FontWeight.w600,
-                    height: 1.45,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
         const SizedBox(height: 12),
-        // Core medical & HRT baseline card
         Container(
           color: t.bgSurface,
-          padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      oi.coreLibraryTitle,
-                      style: TextStyle(
-                        color: t.textPrimary,
-                        fontSize: scale.fontBase,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 7,
-                      vertical: 2,
-                    ),
-                    color: t.primary.soft,
-                    child: Text(
-                      oi.coreLibraryAlwaysOnBadge,
-                      style: TextStyle(
-                        color: t.primary.text,
-                        fontSize: scale.fontXs,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 5),
-              Text(
-                oi.coreLibrarySubtitle,
-                style: TextStyle(
-                  color: t.textMuted,
-                  fontSize: scale.fontXs,
-                  height: 1.4,
-                ),
-              ),
-              const SizedBox(height: 6),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: VlButton(
-                  key: const ValueKey('onboarding-core-disclaimer-btn'),
-                  size: VlButtonSize.sm,
-                  variant: VlButtonVariant.ghost,
-                  icon: 'alert-circle',
-                  onPressed: () =>
-                      unawaited(_showCoreLibraryDisclaimer(context, ctrl)),
-                  child: Text(oi.viewDisclaimerBtn),
-                ),
-              ),
-            ],
-          ),
+          padding: const EdgeInsets.all(14),
+          child: DrugLibrariesPanel(ctrl: ctrl, hideTitle: true),
         ),
         const SizedBox(height: 10),
-        for (var i = 0; i < groups.length; i++) ...[
-          if (i > 0) const SizedBox(height: 8),
-          _LibraryToggleCard(
-            group: groups[i],
-            copy: journalCategoryCopyFor(loc, groups[i]),
-            enabled: ctrl.prefs.isJournalGroupEnabled(groups[i]),
-            enabledLabel: oi.libraryEnabledBadge,
-            disabledLabel: oi.libraryDisabledBadge,
-            viewDisclaimerLabel: oi.viewDisclaimerBtn,
-            onToggle: (next) =>
-                unawaited(_toggleJournalGroup(context, ctrl, groups[i], next)),
-            onViewDisclaimer: () => unawaited(
-              confirmJournalGroupDisclaimer(context, ctrl, groups[i]),
-            ),
+        Text(
+          dlm.onboardingSkipHint,
+          style: TextStyle(
+            color: t.textMuted,
+            fontSize: scale.fontXs,
+            height: 1.45,
           ),
-        ],
+        ),
       ],
     );
   }
@@ -970,104 +779,6 @@ class _SharpFeatureToggleCard extends StatelessWidget {
             VlSwitch(key: switchKey, value: value, onChanged: onChanged),
           ],
         ),
-      ),
-    );
-  }
-}
-
-class _LibraryToggleCard extends StatelessWidget {
-  const _LibraryToggleCard({
-    required this.group,
-    required this.copy,
-    required this.enabled,
-    required this.enabledLabel,
-    required this.disabledLabel,
-    required this.viewDisclaimerLabel,
-    required this.onToggle,
-    required this.onViewDisclaimer,
-  });
-
-  final JournalGroup group;
-  final JournalCategoryCopy copy;
-  final bool enabled;
-  final String enabledLabel;
-  final String disabledLabel;
-  final String viewDisclaimerLabel;
-  final ValueChanged<bool> onToggle;
-  final VoidCallback onViewDisclaimer;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = context.vl;
-    final scale = context.vlScale;
-    final highRisk =
-        group == JournalGroup.chinaClass1 || group == JournalGroup.blackZone;
-
-    return Container(
-      color: t.bgSurface,
-      padding: const EdgeInsets.fromLTRB(14, 11, 14, 8),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  copy.label,
-                  style: TextStyle(
-                    color: highRisk ? t.danger.text : t.textPrimary,
-                    fontSize: scale.fontBase,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                color: enabled
-                    ? (highRisk ? t.danger.soft : t.primary.soft)
-                    : t.bgChip,
-                child: Text(
-                  enabled ? enabledLabel : disabledLabel,
-                  style: TextStyle(
-                    color: enabled
-                        ? (highRisk ? t.danger.text : t.primary.text)
-                        : t.textMuted,
-                    fontSize: scale.fontXs,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 10),
-              VlSwitch(
-                key: ValueKey('onboarding-lib-switch-${group.id}'),
-                value: enabled,
-                tone: highRisk ? VlTone.danger : VlTone.primary,
-                onChanged: onToggle,
-              ),
-            ],
-          ),
-          const SizedBox(height: 5),
-          Text(
-            copy.subtitle,
-            style: TextStyle(
-              color: t.textMuted,
-              fontSize: scale.fontXs,
-              height: 1.4,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: VlButton(
-              size: VlButtonSize.sm,
-              variant: VlButtonVariant.ghost,
-              icon: 'alert-circle',
-              onPressed: onViewDisclaimer,
-              child: Text(viewDisclaimerLabel),
-            ),
-          ),
-        ],
       ),
     );
   }

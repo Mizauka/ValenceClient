@@ -6,6 +6,15 @@ import 'package:valence_app/engine/index.dart';
 import 'package:valence_app/state/engine_persistence.dart';
 import 'package:valence_app/state/engine_store.dart';
 
+import '../support/drug_data_test_loader.dart';
+
+List<dynamic> _loadSnapshotTestDrugs() => [
+  ...loadDrugDataListSync(ValenceDrugAssets.journalCommon),
+  ...loadDrugDataListSync(ValenceDrugAssets.journalPrescription),
+  ...loadDrugDataListSync(ValenceDrugAssets.journalChinaClass2),
+  ...loadDrugDataListSync(ValenceDrugAssets.journalChinaClass1),
+];
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -53,8 +62,10 @@ void main() {
       'snapshotAt(epochH) exposes interpolated PK, PD, tolerance, DDI, and 24h doses & preserves memberId across backup round-trip',
       () async {
         SharedPreferences.setMockInitialValues({});
+        final testDrugs = _loadSnapshotTestDrugs();
+        final testDdi = loadBundledDdiConfigJsonSync();
         final store = EngineStore();
-        await store.init();
+        await store.init(presetDrugs: testDrugs, ddiConfigJson: testDdi);
         expect(store.isReady, isTrue);
 
         final nowH = DateTime.now().millisecondsSinceEpoch / 3600000.0;
@@ -123,7 +134,7 @@ void main() {
         // Re-import into a fresh EngineStore
         SharedPreferences.setMockInitialValues({});
         final restored = EngineStore();
-        await restored.init();
+        await restored.init(presetDrugs: testDrugs, ddiConfigJson: testDdi);
         final counts = await restored.importAllDataJson(exported);
         expect(counts.doses, 2);
         final restoredClonaz = restored.doses.firstWhere(
@@ -138,7 +149,10 @@ void main() {
       () async {
         SharedPreferences.setMockInitialValues({});
         final store = EngineStore();
-        await store.init();
+        await store.init(
+          presetDrugs: _loadSnapshotTestDrugs(),
+          ddiConfigJson: loadBundledDdiConfigJsonSync(),
+        );
         expect(store.isReady, isTrue);
 
         // Verify dataset fixes flow all the way from ValenceDrugDataList -> EngineStore

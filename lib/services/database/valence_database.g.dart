@@ -1785,6 +1785,787 @@ class DbCustomDrugSetsCompanion extends UpdateCompanion<DbCustomDrugSetRow> {
   }
 }
 
+class $DbDrugLibrariesTable extends DbDrugLibraries
+    with TableInfo<$DbDrugLibrariesTable, DbDrugLibraryRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $DbDrugLibrariesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _versionMeta = const VerificationMeta(
+    'version',
+  );
+  @override
+  late final GeneratedColumn<String> version = GeneratedColumn<String>(
+    'version',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('1.0.0'),
+  );
+  static const VerificationMeta _descriptionMeta = const VerificationMeta(
+    'description',
+  );
+  @override
+  late final GeneratedColumn<String> description = GeneratedColumn<String>(
+    'description',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _sourceUrlMeta = const VerificationMeta(
+    'sourceUrl',
+  );
+  @override
+  late final GeneratedColumn<String> sourceUrl = GeneratedColumn<String>(
+    'source_url',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _sourceKindMeta = const VerificationMeta(
+    'sourceKind',
+  );
+  @override
+  late final GeneratedColumn<String> sourceKind = GeneratedColumn<String>(
+    'source_kind',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('zip'),
+  );
+  static const VerificationMeta _enabledMeta = const VerificationMeta(
+    'enabled',
+  );
+  @override
+  late final GeneratedColumn<bool> enabled = GeneratedColumn<bool>(
+    'enabled',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("enabled" IN (0, 1))',
+    ),
+    defaultValue: const Constant(true),
+  );
+  static const VerificationMeta _manifestJsonMeta = const VerificationMeta(
+    'manifestJson',
+  );
+  @override
+  late final GeneratedColumn<String> manifestJson = GeneratedColumn<String>(
+    'manifest_json',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _payloadJsonMeta = const VerificationMeta(
+    'payloadJson',
+  );
+  @override
+  late final GeneratedColumn<String> payloadJson = GeneratedColumn<String>(
+    'payload_json',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _enabledDatasetIdsJsonMeta =
+      const VerificationMeta('enabledDatasetIdsJson');
+  @override
+  late final GeneratedColumn<String> enabledDatasetIdsJson =
+      GeneratedColumn<String>(
+        'enabled_dataset_ids_json',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+        defaultValue: const Constant('[]'),
+      );
+  static const VerificationMeta _drugCountMeta = const VerificationMeta(
+    'drugCount',
+  );
+  @override
+  late final GeneratedColumn<int> drugCount = GeneratedColumn<int>(
+    'drug_count',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _installedAtMsMeta = const VerificationMeta(
+    'installedAtMs',
+  );
+  @override
+  late final GeneratedColumn<int> installedAtMs = GeneratedColumn<int>(
+    'installed_at_ms',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _updatedAtMsMeta = const VerificationMeta(
+    'updatedAtMs',
+  );
+  @override
+  late final GeneratedColumn<int> updatedAtMs = GeneratedColumn<int>(
+    'updated_at_ms',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    name,
+    version,
+    description,
+    sourceUrl,
+    sourceKind,
+    enabled,
+    manifestJson,
+    payloadJson,
+    enabledDatasetIdsJson,
+    drugCount,
+    installedAtMs,
+    updatedAtMs,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'db_drug_libraries';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<DbDrugLibraryRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_nameMeta);
+    }
+    if (data.containsKey('version')) {
+      context.handle(
+        _versionMeta,
+        version.isAcceptableOrUnknown(data['version']!, _versionMeta),
+      );
+    }
+    if (data.containsKey('description')) {
+      context.handle(
+        _descriptionMeta,
+        description.isAcceptableOrUnknown(
+          data['description']!,
+          _descriptionMeta,
+        ),
+      );
+    }
+    if (data.containsKey('source_url')) {
+      context.handle(
+        _sourceUrlMeta,
+        sourceUrl.isAcceptableOrUnknown(data['source_url']!, _sourceUrlMeta),
+      );
+    }
+    if (data.containsKey('source_kind')) {
+      context.handle(
+        _sourceKindMeta,
+        sourceKind.isAcceptableOrUnknown(data['source_kind']!, _sourceKindMeta),
+      );
+    }
+    if (data.containsKey('enabled')) {
+      context.handle(
+        _enabledMeta,
+        enabled.isAcceptableOrUnknown(data['enabled']!, _enabledMeta),
+      );
+    }
+    if (data.containsKey('manifest_json')) {
+      context.handle(
+        _manifestJsonMeta,
+        manifestJson.isAcceptableOrUnknown(
+          data['manifest_json']!,
+          _manifestJsonMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_manifestJsonMeta);
+    }
+    if (data.containsKey('payload_json')) {
+      context.handle(
+        _payloadJsonMeta,
+        payloadJson.isAcceptableOrUnknown(
+          data['payload_json']!,
+          _payloadJsonMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_payloadJsonMeta);
+    }
+    if (data.containsKey('enabled_dataset_ids_json')) {
+      context.handle(
+        _enabledDatasetIdsJsonMeta,
+        enabledDatasetIdsJson.isAcceptableOrUnknown(
+          data['enabled_dataset_ids_json']!,
+          _enabledDatasetIdsJsonMeta,
+        ),
+      );
+    }
+    if (data.containsKey('drug_count')) {
+      context.handle(
+        _drugCountMeta,
+        drugCount.isAcceptableOrUnknown(data['drug_count']!, _drugCountMeta),
+      );
+    }
+    if (data.containsKey('installed_at_ms')) {
+      context.handle(
+        _installedAtMsMeta,
+        installedAtMs.isAcceptableOrUnknown(
+          data['installed_at_ms']!,
+          _installedAtMsMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_installedAtMsMeta);
+    }
+    if (data.containsKey('updated_at_ms')) {
+      context.handle(
+        _updatedAtMsMeta,
+        updatedAtMs.isAcceptableOrUnknown(
+          data['updated_at_ms']!,
+          _updatedAtMsMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMsMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  DbDrugLibraryRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return DbDrugLibraryRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      )!,
+      version: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}version'],
+      )!,
+      description: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}description'],
+      )!,
+      sourceUrl: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}source_url'],
+      ),
+      sourceKind: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}source_kind'],
+      )!,
+      enabled: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}enabled'],
+      )!,
+      manifestJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}manifest_json'],
+      )!,
+      payloadJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}payload_json'],
+      )!,
+      enabledDatasetIdsJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}enabled_dataset_ids_json'],
+      )!,
+      drugCount: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}drug_count'],
+      )!,
+      installedAtMs: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}installed_at_ms'],
+      )!,
+      updatedAtMs: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}updated_at_ms'],
+      )!,
+    );
+  }
+
+  @override
+  $DbDrugLibrariesTable createAlias(String alias) {
+    return $DbDrugLibrariesTable(attachedDatabase, alias);
+  }
+}
+
+class DbDrugLibraryRow extends DataClass
+    implements Insertable<DbDrugLibraryRow> {
+  final String id;
+  final String name;
+  final String version;
+  final String description;
+  final String? sourceUrl;
+  final String sourceKind;
+  final bool enabled;
+  final String manifestJson;
+  final String payloadJson;
+  final String enabledDatasetIdsJson;
+  final int drugCount;
+  final int installedAtMs;
+  final int updatedAtMs;
+  const DbDrugLibraryRow({
+    required this.id,
+    required this.name,
+    required this.version,
+    required this.description,
+    this.sourceUrl,
+    required this.sourceKind,
+    required this.enabled,
+    required this.manifestJson,
+    required this.payloadJson,
+    required this.enabledDatasetIdsJson,
+    required this.drugCount,
+    required this.installedAtMs,
+    required this.updatedAtMs,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['name'] = Variable<String>(name);
+    map['version'] = Variable<String>(version);
+    map['description'] = Variable<String>(description);
+    if (!nullToAbsent || sourceUrl != null) {
+      map['source_url'] = Variable<String>(sourceUrl);
+    }
+    map['source_kind'] = Variable<String>(sourceKind);
+    map['enabled'] = Variable<bool>(enabled);
+    map['manifest_json'] = Variable<String>(manifestJson);
+    map['payload_json'] = Variable<String>(payloadJson);
+    map['enabled_dataset_ids_json'] = Variable<String>(enabledDatasetIdsJson);
+    map['drug_count'] = Variable<int>(drugCount);
+    map['installed_at_ms'] = Variable<int>(installedAtMs);
+    map['updated_at_ms'] = Variable<int>(updatedAtMs);
+    return map;
+  }
+
+  DbDrugLibrariesCompanion toCompanion(bool nullToAbsent) {
+    return DbDrugLibrariesCompanion(
+      id: Value(id),
+      name: Value(name),
+      version: Value(version),
+      description: Value(description),
+      sourceUrl: sourceUrl == null && nullToAbsent
+          ? const Value.absent()
+          : Value(sourceUrl),
+      sourceKind: Value(sourceKind),
+      enabled: Value(enabled),
+      manifestJson: Value(manifestJson),
+      payloadJson: Value(payloadJson),
+      enabledDatasetIdsJson: Value(enabledDatasetIdsJson),
+      drugCount: Value(drugCount),
+      installedAtMs: Value(installedAtMs),
+      updatedAtMs: Value(updatedAtMs),
+    );
+  }
+
+  factory DbDrugLibraryRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return DbDrugLibraryRow(
+      id: serializer.fromJson<String>(json['id']),
+      name: serializer.fromJson<String>(json['name']),
+      version: serializer.fromJson<String>(json['version']),
+      description: serializer.fromJson<String>(json['description']),
+      sourceUrl: serializer.fromJson<String?>(json['sourceUrl']),
+      sourceKind: serializer.fromJson<String>(json['sourceKind']),
+      enabled: serializer.fromJson<bool>(json['enabled']),
+      manifestJson: serializer.fromJson<String>(json['manifestJson']),
+      payloadJson: serializer.fromJson<String>(json['payloadJson']),
+      enabledDatasetIdsJson: serializer.fromJson<String>(
+        json['enabledDatasetIdsJson'],
+      ),
+      drugCount: serializer.fromJson<int>(json['drugCount']),
+      installedAtMs: serializer.fromJson<int>(json['installedAtMs']),
+      updatedAtMs: serializer.fromJson<int>(json['updatedAtMs']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'name': serializer.toJson<String>(name),
+      'version': serializer.toJson<String>(version),
+      'description': serializer.toJson<String>(description),
+      'sourceUrl': serializer.toJson<String?>(sourceUrl),
+      'sourceKind': serializer.toJson<String>(sourceKind),
+      'enabled': serializer.toJson<bool>(enabled),
+      'manifestJson': serializer.toJson<String>(manifestJson),
+      'payloadJson': serializer.toJson<String>(payloadJson),
+      'enabledDatasetIdsJson': serializer.toJson<String>(enabledDatasetIdsJson),
+      'drugCount': serializer.toJson<int>(drugCount),
+      'installedAtMs': serializer.toJson<int>(installedAtMs),
+      'updatedAtMs': serializer.toJson<int>(updatedAtMs),
+    };
+  }
+
+  DbDrugLibraryRow copyWith({
+    String? id,
+    String? name,
+    String? version,
+    String? description,
+    Value<String?> sourceUrl = const Value.absent(),
+    String? sourceKind,
+    bool? enabled,
+    String? manifestJson,
+    String? payloadJson,
+    String? enabledDatasetIdsJson,
+    int? drugCount,
+    int? installedAtMs,
+    int? updatedAtMs,
+  }) => DbDrugLibraryRow(
+    id: id ?? this.id,
+    name: name ?? this.name,
+    version: version ?? this.version,
+    description: description ?? this.description,
+    sourceUrl: sourceUrl.present ? sourceUrl.value : this.sourceUrl,
+    sourceKind: sourceKind ?? this.sourceKind,
+    enabled: enabled ?? this.enabled,
+    manifestJson: manifestJson ?? this.manifestJson,
+    payloadJson: payloadJson ?? this.payloadJson,
+    enabledDatasetIdsJson: enabledDatasetIdsJson ?? this.enabledDatasetIdsJson,
+    drugCount: drugCount ?? this.drugCount,
+    installedAtMs: installedAtMs ?? this.installedAtMs,
+    updatedAtMs: updatedAtMs ?? this.updatedAtMs,
+  );
+  DbDrugLibraryRow copyWithCompanion(DbDrugLibrariesCompanion data) {
+    return DbDrugLibraryRow(
+      id: data.id.present ? data.id.value : this.id,
+      name: data.name.present ? data.name.value : this.name,
+      version: data.version.present ? data.version.value : this.version,
+      description: data.description.present
+          ? data.description.value
+          : this.description,
+      sourceUrl: data.sourceUrl.present ? data.sourceUrl.value : this.sourceUrl,
+      sourceKind: data.sourceKind.present
+          ? data.sourceKind.value
+          : this.sourceKind,
+      enabled: data.enabled.present ? data.enabled.value : this.enabled,
+      manifestJson: data.manifestJson.present
+          ? data.manifestJson.value
+          : this.manifestJson,
+      payloadJson: data.payloadJson.present
+          ? data.payloadJson.value
+          : this.payloadJson,
+      enabledDatasetIdsJson: data.enabledDatasetIdsJson.present
+          ? data.enabledDatasetIdsJson.value
+          : this.enabledDatasetIdsJson,
+      drugCount: data.drugCount.present ? data.drugCount.value : this.drugCount,
+      installedAtMs: data.installedAtMs.present
+          ? data.installedAtMs.value
+          : this.installedAtMs,
+      updatedAtMs: data.updatedAtMs.present
+          ? data.updatedAtMs.value
+          : this.updatedAtMs,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('DbDrugLibraryRow(')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('version: $version, ')
+          ..write('description: $description, ')
+          ..write('sourceUrl: $sourceUrl, ')
+          ..write('sourceKind: $sourceKind, ')
+          ..write('enabled: $enabled, ')
+          ..write('manifestJson: $manifestJson, ')
+          ..write('payloadJson: $payloadJson, ')
+          ..write('enabledDatasetIdsJson: $enabledDatasetIdsJson, ')
+          ..write('drugCount: $drugCount, ')
+          ..write('installedAtMs: $installedAtMs, ')
+          ..write('updatedAtMs: $updatedAtMs')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    name,
+    version,
+    description,
+    sourceUrl,
+    sourceKind,
+    enabled,
+    manifestJson,
+    payloadJson,
+    enabledDatasetIdsJson,
+    drugCount,
+    installedAtMs,
+    updatedAtMs,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is DbDrugLibraryRow &&
+          other.id == this.id &&
+          other.name == this.name &&
+          other.version == this.version &&
+          other.description == this.description &&
+          other.sourceUrl == this.sourceUrl &&
+          other.sourceKind == this.sourceKind &&
+          other.enabled == this.enabled &&
+          other.manifestJson == this.manifestJson &&
+          other.payloadJson == this.payloadJson &&
+          other.enabledDatasetIdsJson == this.enabledDatasetIdsJson &&
+          other.drugCount == this.drugCount &&
+          other.installedAtMs == this.installedAtMs &&
+          other.updatedAtMs == this.updatedAtMs);
+}
+
+class DbDrugLibrariesCompanion extends UpdateCompanion<DbDrugLibraryRow> {
+  final Value<String> id;
+  final Value<String> name;
+  final Value<String> version;
+  final Value<String> description;
+  final Value<String?> sourceUrl;
+  final Value<String> sourceKind;
+  final Value<bool> enabled;
+  final Value<String> manifestJson;
+  final Value<String> payloadJson;
+  final Value<String> enabledDatasetIdsJson;
+  final Value<int> drugCount;
+  final Value<int> installedAtMs;
+  final Value<int> updatedAtMs;
+  final Value<int> rowid;
+  const DbDrugLibrariesCompanion({
+    this.id = const Value.absent(),
+    this.name = const Value.absent(),
+    this.version = const Value.absent(),
+    this.description = const Value.absent(),
+    this.sourceUrl = const Value.absent(),
+    this.sourceKind = const Value.absent(),
+    this.enabled = const Value.absent(),
+    this.manifestJson = const Value.absent(),
+    this.payloadJson = const Value.absent(),
+    this.enabledDatasetIdsJson = const Value.absent(),
+    this.drugCount = const Value.absent(),
+    this.installedAtMs = const Value.absent(),
+    this.updatedAtMs = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  DbDrugLibrariesCompanion.insert({
+    required String id,
+    required String name,
+    this.version = const Value.absent(),
+    this.description = const Value.absent(),
+    this.sourceUrl = const Value.absent(),
+    this.sourceKind = const Value.absent(),
+    this.enabled = const Value.absent(),
+    required String manifestJson,
+    required String payloadJson,
+    this.enabledDatasetIdsJson = const Value.absent(),
+    this.drugCount = const Value.absent(),
+    required int installedAtMs,
+    required int updatedAtMs,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       name = Value(name),
+       manifestJson = Value(manifestJson),
+       payloadJson = Value(payloadJson),
+       installedAtMs = Value(installedAtMs),
+       updatedAtMs = Value(updatedAtMs);
+  static Insertable<DbDrugLibraryRow> custom({
+    Expression<String>? id,
+    Expression<String>? name,
+    Expression<String>? version,
+    Expression<String>? description,
+    Expression<String>? sourceUrl,
+    Expression<String>? sourceKind,
+    Expression<bool>? enabled,
+    Expression<String>? manifestJson,
+    Expression<String>? payloadJson,
+    Expression<String>? enabledDatasetIdsJson,
+    Expression<int>? drugCount,
+    Expression<int>? installedAtMs,
+    Expression<int>? updatedAtMs,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (name != null) 'name': name,
+      if (version != null) 'version': version,
+      if (description != null) 'description': description,
+      if (sourceUrl != null) 'source_url': sourceUrl,
+      if (sourceKind != null) 'source_kind': sourceKind,
+      if (enabled != null) 'enabled': enabled,
+      if (manifestJson != null) 'manifest_json': manifestJson,
+      if (payloadJson != null) 'payload_json': payloadJson,
+      if (enabledDatasetIdsJson != null)
+        'enabled_dataset_ids_json': enabledDatasetIdsJson,
+      if (drugCount != null) 'drug_count': drugCount,
+      if (installedAtMs != null) 'installed_at_ms': installedAtMs,
+      if (updatedAtMs != null) 'updated_at_ms': updatedAtMs,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  DbDrugLibrariesCompanion copyWith({
+    Value<String>? id,
+    Value<String>? name,
+    Value<String>? version,
+    Value<String>? description,
+    Value<String?>? sourceUrl,
+    Value<String>? sourceKind,
+    Value<bool>? enabled,
+    Value<String>? manifestJson,
+    Value<String>? payloadJson,
+    Value<String>? enabledDatasetIdsJson,
+    Value<int>? drugCount,
+    Value<int>? installedAtMs,
+    Value<int>? updatedAtMs,
+    Value<int>? rowid,
+  }) {
+    return DbDrugLibrariesCompanion(
+      id: id ?? this.id,
+      name: name ?? this.name,
+      version: version ?? this.version,
+      description: description ?? this.description,
+      sourceUrl: sourceUrl ?? this.sourceUrl,
+      sourceKind: sourceKind ?? this.sourceKind,
+      enabled: enabled ?? this.enabled,
+      manifestJson: manifestJson ?? this.manifestJson,
+      payloadJson: payloadJson ?? this.payloadJson,
+      enabledDatasetIdsJson:
+          enabledDatasetIdsJson ?? this.enabledDatasetIdsJson,
+      drugCount: drugCount ?? this.drugCount,
+      installedAtMs: installedAtMs ?? this.installedAtMs,
+      updatedAtMs: updatedAtMs ?? this.updatedAtMs,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (version.present) {
+      map['version'] = Variable<String>(version.value);
+    }
+    if (description.present) {
+      map['description'] = Variable<String>(description.value);
+    }
+    if (sourceUrl.present) {
+      map['source_url'] = Variable<String>(sourceUrl.value);
+    }
+    if (sourceKind.present) {
+      map['source_kind'] = Variable<String>(sourceKind.value);
+    }
+    if (enabled.present) {
+      map['enabled'] = Variable<bool>(enabled.value);
+    }
+    if (manifestJson.present) {
+      map['manifest_json'] = Variable<String>(manifestJson.value);
+    }
+    if (payloadJson.present) {
+      map['payload_json'] = Variable<String>(payloadJson.value);
+    }
+    if (enabledDatasetIdsJson.present) {
+      map['enabled_dataset_ids_json'] = Variable<String>(
+        enabledDatasetIdsJson.value,
+      );
+    }
+    if (drugCount.present) {
+      map['drug_count'] = Variable<int>(drugCount.value);
+    }
+    if (installedAtMs.present) {
+      map['installed_at_ms'] = Variable<int>(installedAtMs.value);
+    }
+    if (updatedAtMs.present) {
+      map['updated_at_ms'] = Variable<int>(updatedAtMs.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('DbDrugLibrariesCompanion(')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('version: $version, ')
+          ..write('description: $description, ')
+          ..write('sourceUrl: $sourceUrl, ')
+          ..write('sourceKind: $sourceKind, ')
+          ..write('enabled: $enabled, ')
+          ..write('manifestJson: $manifestJson, ')
+          ..write('payloadJson: $payloadJson, ')
+          ..write('enabledDatasetIdsJson: $enabledDatasetIdsJson, ')
+          ..write('drugCount: $drugCount, ')
+          ..write('installedAtMs: $installedAtMs, ')
+          ..write('updatedAtMs: $updatedAtMs, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class $DbPlansTable extends DbPlans with TableInfo<$DbPlansTable, DbPlanRow> {
   @override
   final GeneratedDatabase attachedDatabase;
@@ -3908,6 +4689,9 @@ abstract class _$ValenceDatabase extends GeneratedDatabase {
   late final $DbCustomDrugSetsTable dbCustomDrugSets = $DbCustomDrugSetsTable(
     this,
   );
+  late final $DbDrugLibrariesTable dbDrugLibraries = $DbDrugLibrariesTable(
+    this,
+  );
   late final $DbPlansTable dbPlans = $DbPlansTable(this);
   late final $DbFeelingsTable dbFeelings = $DbFeelingsTable(this);
   late final $DbInventoryItemsTable dbInventoryItems = $DbInventoryItemsTable(
@@ -3956,6 +4740,7 @@ abstract class _$ValenceDatabase extends GeneratedDatabase {
     dbDoses,
     dbCustomDrugs,
     dbCustomDrugSets,
+    dbDrugLibraries,
     dbPlans,
     dbFeelings,
     dbInventoryItems,
@@ -5035,6 +5820,391 @@ typedef $$DbCustomDrugSetsTableProcessedTableManager =
         >,
       ),
       DbCustomDrugSetRow,
+      PrefetchHooks Function()
+    >;
+typedef $$DbDrugLibrariesTableCreateCompanionBuilder =
+    DbDrugLibrariesCompanion Function({
+      required String id,
+      required String name,
+      Value<String> version,
+      Value<String> description,
+      Value<String?> sourceUrl,
+      Value<String> sourceKind,
+      Value<bool> enabled,
+      required String manifestJson,
+      required String payloadJson,
+      Value<String> enabledDatasetIdsJson,
+      Value<int> drugCount,
+      required int installedAtMs,
+      required int updatedAtMs,
+      Value<int> rowid,
+    });
+typedef $$DbDrugLibrariesTableUpdateCompanionBuilder =
+    DbDrugLibrariesCompanion Function({
+      Value<String> id,
+      Value<String> name,
+      Value<String> version,
+      Value<String> description,
+      Value<String?> sourceUrl,
+      Value<String> sourceKind,
+      Value<bool> enabled,
+      Value<String> manifestJson,
+      Value<String> payloadJson,
+      Value<String> enabledDatasetIdsJson,
+      Value<int> drugCount,
+      Value<int> installedAtMs,
+      Value<int> updatedAtMs,
+      Value<int> rowid,
+    });
+
+class $$DbDrugLibrariesTableFilterComposer
+    extends Composer<_$ValenceDatabase, $DbDrugLibrariesTable> {
+  $$DbDrugLibrariesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get version => $composableBuilder(
+    column: $table.version,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get description => $composableBuilder(
+    column: $table.description,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get sourceUrl => $composableBuilder(
+    column: $table.sourceUrl,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get sourceKind => $composableBuilder(
+    column: $table.sourceKind,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get enabled => $composableBuilder(
+    column: $table.enabled,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get manifestJson => $composableBuilder(
+    column: $table.manifestJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get payloadJson => $composableBuilder(
+    column: $table.payloadJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get enabledDatasetIdsJson => $composableBuilder(
+    column: $table.enabledDatasetIdsJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get drugCount => $composableBuilder(
+    column: $table.drugCount,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get installedAtMs => $composableBuilder(
+    column: $table.installedAtMs,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get updatedAtMs => $composableBuilder(
+    column: $table.updatedAtMs,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$DbDrugLibrariesTableOrderingComposer
+    extends Composer<_$ValenceDatabase, $DbDrugLibrariesTable> {
+  $$DbDrugLibrariesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get version => $composableBuilder(
+    column: $table.version,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get description => $composableBuilder(
+    column: $table.description,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get sourceUrl => $composableBuilder(
+    column: $table.sourceUrl,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get sourceKind => $composableBuilder(
+    column: $table.sourceKind,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get enabled => $composableBuilder(
+    column: $table.enabled,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get manifestJson => $composableBuilder(
+    column: $table.manifestJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get payloadJson => $composableBuilder(
+    column: $table.payloadJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get enabledDatasetIdsJson => $composableBuilder(
+    column: $table.enabledDatasetIdsJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get drugCount => $composableBuilder(
+    column: $table.drugCount,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get installedAtMs => $composableBuilder(
+    column: $table.installedAtMs,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get updatedAtMs => $composableBuilder(
+    column: $table.updatedAtMs,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$DbDrugLibrariesTableAnnotationComposer
+    extends Composer<_$ValenceDatabase, $DbDrugLibrariesTable> {
+  $$DbDrugLibrariesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<String> get version =>
+      $composableBuilder(column: $table.version, builder: (column) => column);
+
+  GeneratedColumn<String> get description => $composableBuilder(
+    column: $table.description,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get sourceUrl =>
+      $composableBuilder(column: $table.sourceUrl, builder: (column) => column);
+
+  GeneratedColumn<String> get sourceKind => $composableBuilder(
+    column: $table.sourceKind,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get enabled =>
+      $composableBuilder(column: $table.enabled, builder: (column) => column);
+
+  GeneratedColumn<String> get manifestJson => $composableBuilder(
+    column: $table.manifestJson,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get payloadJson => $composableBuilder(
+    column: $table.payloadJson,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get enabledDatasetIdsJson => $composableBuilder(
+    column: $table.enabledDatasetIdsJson,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get drugCount =>
+      $composableBuilder(column: $table.drugCount, builder: (column) => column);
+
+  GeneratedColumn<int> get installedAtMs => $composableBuilder(
+    column: $table.installedAtMs,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get updatedAtMs => $composableBuilder(
+    column: $table.updatedAtMs,
+    builder: (column) => column,
+  );
+}
+
+class $$DbDrugLibrariesTableTableManager
+    extends
+        RootTableManager<
+          _$ValenceDatabase,
+          $DbDrugLibrariesTable,
+          DbDrugLibraryRow,
+          $$DbDrugLibrariesTableFilterComposer,
+          $$DbDrugLibrariesTableOrderingComposer,
+          $$DbDrugLibrariesTableAnnotationComposer,
+          $$DbDrugLibrariesTableCreateCompanionBuilder,
+          $$DbDrugLibrariesTableUpdateCompanionBuilder,
+          (
+            DbDrugLibraryRow,
+            BaseReferences<
+              _$ValenceDatabase,
+              $DbDrugLibrariesTable,
+              DbDrugLibraryRow
+            >,
+          ),
+          DbDrugLibraryRow,
+          PrefetchHooks Function()
+        > {
+  $$DbDrugLibrariesTableTableManager(
+    _$ValenceDatabase db,
+    $DbDrugLibrariesTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$DbDrugLibrariesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$DbDrugLibrariesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$DbDrugLibrariesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> name = const Value.absent(),
+                Value<String> version = const Value.absent(),
+                Value<String> description = const Value.absent(),
+                Value<String?> sourceUrl = const Value.absent(),
+                Value<String> sourceKind = const Value.absent(),
+                Value<bool> enabled = const Value.absent(),
+                Value<String> manifestJson = const Value.absent(),
+                Value<String> payloadJson = const Value.absent(),
+                Value<String> enabledDatasetIdsJson = const Value.absent(),
+                Value<int> drugCount = const Value.absent(),
+                Value<int> installedAtMs = const Value.absent(),
+                Value<int> updatedAtMs = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => DbDrugLibrariesCompanion(
+                id: id,
+                name: name,
+                version: version,
+                description: description,
+                sourceUrl: sourceUrl,
+                sourceKind: sourceKind,
+                enabled: enabled,
+                manifestJson: manifestJson,
+                payloadJson: payloadJson,
+                enabledDatasetIdsJson: enabledDatasetIdsJson,
+                drugCount: drugCount,
+                installedAtMs: installedAtMs,
+                updatedAtMs: updatedAtMs,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String name,
+                Value<String> version = const Value.absent(),
+                Value<String> description = const Value.absent(),
+                Value<String?> sourceUrl = const Value.absent(),
+                Value<String> sourceKind = const Value.absent(),
+                Value<bool> enabled = const Value.absent(),
+                required String manifestJson,
+                required String payloadJson,
+                Value<String> enabledDatasetIdsJson = const Value.absent(),
+                Value<int> drugCount = const Value.absent(),
+                required int installedAtMs,
+                required int updatedAtMs,
+                Value<int> rowid = const Value.absent(),
+              }) => DbDrugLibrariesCompanion.insert(
+                id: id,
+                name: name,
+                version: version,
+                description: description,
+                sourceUrl: sourceUrl,
+                sourceKind: sourceKind,
+                enabled: enabled,
+                manifestJson: manifestJson,
+                payloadJson: payloadJson,
+                enabledDatasetIdsJson: enabledDatasetIdsJson,
+                drugCount: drugCount,
+                installedAtMs: installedAtMs,
+                updatedAtMs: updatedAtMs,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$DbDrugLibrariesTable, DbDrugLibraryRow>(table),
+                  BaseReferences<
+                    _$ValenceDatabase,
+                    $DbDrugLibrariesTable,
+                    DbDrugLibraryRow
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$DbDrugLibrariesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$ValenceDatabase,
+      $DbDrugLibrariesTable,
+      DbDrugLibraryRow,
+      $$DbDrugLibrariesTableFilterComposer,
+      $$DbDrugLibrariesTableOrderingComposer,
+      $$DbDrugLibrariesTableAnnotationComposer,
+      $$DbDrugLibrariesTableCreateCompanionBuilder,
+      $$DbDrugLibrariesTableUpdateCompanionBuilder,
+      (
+        DbDrugLibraryRow,
+        BaseReferences<
+          _$ValenceDatabase,
+          $DbDrugLibrariesTable,
+          DbDrugLibraryRow
+        >,
+      ),
+      DbDrugLibraryRow,
       PrefetchHooks Function()
     >;
 typedef $$DbPlansTableCreateCompanionBuilder = DbPlansCompanion Function({
@@ -6333,6 +7503,8 @@ class $ValenceDatabaseManager {
       $$DbCustomDrugsTableTableManager(_db, _db.dbCustomDrugs);
   $$DbCustomDrugSetsTableTableManager get dbCustomDrugSets =>
       $$DbCustomDrugSetsTableTableManager(_db, _db.dbCustomDrugSets);
+  $$DbDrugLibrariesTableTableManager get dbDrugLibraries =>
+      $$DbDrugLibrariesTableTableManager(_db, _db.dbDrugLibraries);
   $$DbPlansTableTableManager get dbPlans =>
       $$DbPlansTableTableManager(_db, _db.dbPlans);
   $$DbFeelingsTableTableManager get dbFeelings =>

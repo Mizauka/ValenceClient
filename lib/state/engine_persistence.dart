@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart' show compute, kDebugMode, kIsWeb;
 import '../engine/index.dart';
 import '../services/app_log.dart';
 import '../services/database/valence_database.dart';
+import '../services/drug_library_loader.dart';
 import '../services/platform_bridge.dart';
 
 typedef PersistenceErrorHandler = void Function(String operation, Object error);
@@ -453,6 +454,7 @@ class EnginePersistence {
     required ValenceEngine engine,
     required List<Plan> plans,
     required bool includeExtras,
+    Iterable<DrugRecord>? userCustomDrugs,
     Map<String, dynamic>? extraSections,
   }) {
     final allDrugs = engine.getAllDrugs();
@@ -486,10 +488,9 @@ class EnginePersistence {
     };
 
     if (includeExtras) {
-      final customDrugs = allDrugs
-          .where((d) => d.source == DrugSource.custom)
-          .map((d) => d.toRawJson())
-          .toList();
+      final customSource = userCustomDrugs ??
+          allDrugs.where((d) => d.source == DrugSource.custom);
+      final customDrugs = customSource.map((d) => d.toRawJson()).toList();
       if (customDrugs.isNotEmpty) payload['customDrugs'] = customDrugs;
       payload['calibration'] = {
         'model': engine.getCalibrationModel().id,
@@ -512,17 +513,21 @@ class EnginePersistence {
   static Map<String, String> exportFolderFiles({
     required ValenceEngine engine,
     required List<Plan> plans,
+    Iterable<DrugRecord>? userCustomDrugs,
     List<Map<String, dynamic>>? feelingsJson,
   }) {
-    final customDrugs = engine
-        .getAllDrugs()
-        .where((d) => d.source == DrugSource.custom)
-        .map((d) => d.toRawJson())
-        .toList();
+    final customSource = userCustomDrugs ??
+        engine.getAllDrugs().where((d) => d.source == DrugSource.custom);
+    final customDrugs = customSource.map((d) => d.toRawJson()).toList();
     return {
       'custom_drugs.json': jsonEncode(customDrugs),
       'doses.json': jsonEncode(
-        buildExportPayload(engine: engine, plans: plans, includeExtras: false),
+        buildExportPayload(
+          engine: engine,
+          plans: plans,
+          includeExtras: false,
+          userCustomDrugs: userCustomDrugs,
+        ),
       ),
       'user.json': engine.serializeUserData(),
       'plans.json': jsonEncode(plans.map((p) => p.toJson()).toList()),
@@ -530,20 +535,41 @@ class EnginePersistence {
     };
   }
 
+  static DbDrugLibrariesCompanion toDrugLibraryCompanion(
+    InstalledDrugLibrary lib,
+  ) => DbDrugLibrariesCompanion.insert(
+    id: lib.id,
+    name: lib.name,
+    version: Value(lib.version),
+    description: Value(lib.description),
+    sourceUrl: Value(lib.sourceUrl),
+    sourceKind: Value(lib.sourceKind.id),
+    enabled: Value(lib.enabled),
+    manifestJson: jsonEncode(lib.manifest.toJson()),
+    payloadJson: lib.encodePayloadJson(),
+    enabledDatasetIdsJson: Value(
+      jsonEncode(lib.enabledDatasetIds.toList()..sort()),
+    ),
+    drugCount: Value(lib.totalDrugCount),
+    installedAtMs: lib.installedAtMs,
+    updatedAtMs: lib.updatedAtMs,
+  );
+
   /// Serializes encrypted Drift database writes onto [writeQueue] when
   /// provided so rapid edits cannot complete out of order and overwrite newer
   /// snapshots. Never writes plaintext user JSON to `SharedPreferences` (§10.7).
   static Future<void> persistSlices({
     required ValenceDatabase? database,
     required ValenceEngine engine,
-    required Map<String, List<Map<String, dynamic>>> customDrugSets,
     required List<Plan> plans,
+    Iterable<DrugRecord>? userCustomDrugs,
+    List<InstalledDrugLibrary>? drugLibraries,
     EngineWriteQueue? writeQueue,
     List<Map<String, dynamic>> Function()? feelingsJsonProvider,
     bool user = false,
     bool doses = false,
     bool customDrugs = false,
-    bool customDrugSetsFlag = false,
+    bool drugLibrariesFlag = false,
     bool plansFlag = false,
     bool syncFolder = false,
     PersistenceErrorHandler? onError,
@@ -555,7 +581,7 @@ class EnginePersistence {
             !db.isClosed &&
             (user ||
                 customDrugs ||
-                customDrugSetsFlag ||
+                drugLibrariesFlag ||
                 doses ||
                 plansFlag)) {
           await db.transaction(() async {
@@ -578,27 +604,26 @@ class EnginePersistence {
               await db.replaceAllLabResultsInTx(labRows);
             }
             if (customDrugs) {
+              final customSource = userCustomDrugs ??
+                  engine.getAllDrugs().where(
+                    (d) => d.source == DrugSource.custom,
+                  );
               final drugRows = [
-                for (final d in engine.getAllDrugs())
-                  if (d.source == DrugSource.custom)
-                    DbCustomDrugsCompanion.insert(
-                      drugId: d.drugId,
-                      name: d.name,
-                      zhName: Value(d.zhName),
-                      payloadJson: jsonEncode(d.toRawJson()),
-                    ),
+                for (final d in customSource)
+                  DbCustomDrugsCompanion.insert(
+                    drugId: d.drugId,
+                    name: d.name,
+                    zhName: Value(d.zhName),
+                    payloadJson: jsonEncode(d.toRawJson()),
+                  ),
               ];
               await db.replaceAllCustomDrugsInTx(drugRows);
             }
-            if (customDrugSetsFlag) {
-              final setRows = [
-                for (final entry in customDrugSets.entries)
-                  DbCustomDrugSetsCompanion.insert(
-                    setName: entry.key,
-                    payloadJson: jsonEncode(entry.value),
-                  ),
+            if (drugLibrariesFlag && drugLibraries != null) {
+              final libRows = [
+                for (final lib in drugLibraries) toDrugLibraryCompanion(lib),
               ];
-              await db.replaceAllCustomDrugSetsInTx(setRows);
+              await db.replaceAllDrugLibrariesInTx(libRows);
             }
             if (doses) {
               final doseRows = [
@@ -645,6 +670,7 @@ class EnginePersistence {
               exportFolderFiles(
                 engine: engine,
                 plans: plans,
+                userCustomDrugs: userCustomDrugs,
                 feelingsJson: feelingsJsonProvider?.call(),
               ),
             );

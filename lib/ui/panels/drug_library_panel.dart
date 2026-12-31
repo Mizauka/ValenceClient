@@ -5,6 +5,7 @@ import '../../engine/index.dart';
 import '../../i18n/i18n.dart';
 import '../../state/app_scope.dart';
 import '../../state/workbench_store.dart';
+import '../widgets/custom_drug_sets_panel.dart';
 import '../widgets/drug_library_categories.dart';
 import '../widgets/flat_ui.dart';
 
@@ -85,9 +86,12 @@ class _DrugLibraryPanelState extends State<DrugLibraryPanel> {
       ]),
       builder: (context, _) {
         final msg = ctrl.messages;
+        final dlm = msg.drugLibraries;
         final loc = ctrl.locale.locale;
         final visibleJournalGroups = ctrl.prefs.enabledJournalGroups;
-        final allowJournal = visibleJournalGroups.isNotEmpty;
+        final allowJournal = ctrl.engine.allDrugs.any(
+          (d) => d.source == DrugSource.journal && ctrl.isDrugVisible(d),
+        );
         if (!allowJournal && _activeSource == 'journal') {
           _activeSource = 'all';
         }
@@ -112,6 +116,8 @@ class _DrugLibraryPanelState extends State<DrugLibraryPanel> {
           msg: msg,
         );
 
+        final isCompletelyEmpty = ctrl.engine.allDrugs.isEmpty && q.isEmpty;
+
         return Container(
           color: t.bgSurface,
           child: Column(
@@ -120,14 +126,27 @@ class _DrugLibraryPanelState extends State<DrugLibraryPanel> {
               if (!widget.hideHeader)
                 PanelHeader(
                   title: msg.library.title,
-                  action: VlButton(
-                    size: VlButtonSize.md,
-                    variant: VlButtonVariant.secondary,
-                    shape: VlButtonShape.pill,
-                    icon: 'plus',
-                    onPressed: () =>
-                        ctrl.workbench.openCustomDrugTab(locale: loc),
-                    child: Text(msg.library.customBtn),
+                  action: Wrap(
+                    spacing: 6,
+                    runSpacing: 4,
+                    children: [
+                      VlIconButton(
+                        key: const ValueKey('library-panel-manage-libs-btn'),
+                        icon: 'layers',
+                        size: VlIconButtonSize.md,
+                        tooltip: dlm.openLibraryManagerBtn,
+                        onPressed: () => showDrugLibrariesDialog(context, ctrl),
+                      ),
+                      VlButton(
+                        size: VlButtonSize.md,
+                        variant: VlButtonVariant.secondary,
+                        shape: VlButtonShape.pill,
+                        icon: 'plus',
+                        onPressed: () =>
+                            ctrl.workbench.openCustomDrugTab(locale: loc),
+                        child: Text(msg.library.customBtn),
+                      ),
+                    ],
                   ),
                 ),
               Padding(
@@ -179,12 +198,68 @@ class _DrugLibraryPanelState extends State<DrugLibraryPanel> {
                   preset: VlTransitionPreset.slideFadeH,
                   child: categories.isEmpty
                       ? Center(
-                          child: Text(
-                            msg.library.emptyTitle,
-                            style: TextStyle(
-                              color: t.textMuted,
-                              fontSize: scale.fontBase,
-                              fontWeight: FontWeight.w600,
+                          child: Padding(
+                            padding: const EdgeInsets.all(20),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  isCompletelyEmpty
+                                      ? dlm.emptyLibraryCtaTitle
+                                      : msg.library.emptyTitle,
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                    color: t.textPrimary,
+                                    fontSize: scale.fontBase,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                if (isCompletelyEmpty) ...[
+                                  const SizedBox(height: 6),
+                                  Text(
+                                    dlm.emptyLibraryCtaDesc,
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(
+                                      color: t.textMuted,
+                                      fontSize: scale.fontSm,
+                                      height: 1.45,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 14),
+                                  Wrap(
+                                    alignment: WrapAlignment.center,
+                                    spacing: 8,
+                                    runSpacing: 8,
+                                    children: [
+                                      VlButton(
+                                        key: const ValueKey(
+                                          'library-empty-import-btn',
+                                        ),
+                                        variant: VlButtonVariant.primary,
+                                        shape: VlButtonShape.morph,
+                                        icon: 'download',
+                                        onPressed: () =>
+                                            showDrugLibrariesDialog(
+                                              context,
+                                              ctrl,
+                                            ),
+                                        child: Text(dlm.openLibraryManagerBtn),
+                                      ),
+                                      VlButton(
+                                        key: const ValueKey(
+                                          'library-empty-custom-btn',
+                                        ),
+                                        variant: VlButtonVariant.secondary,
+                                        shape: VlButtonShape.morph,
+                                        icon: 'plus',
+                                        onPressed: () => ctrl.workbench
+                                            .openCustomDrugTab(locale: loc),
+                                        child: Text(dlm.createCustomDrugBtn),
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ],
                             ),
                           ),
                         )
