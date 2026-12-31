@@ -257,5 +257,81 @@ void main() {
         store.dispose();
       },
     );
+
+    test(
+      'single-in-flight + 1-slot conflation drops superseded burst requests before sending to Isolate',
+      () async {
+        final presets = _loadTestPresets();
+        final engine = ValenceEngine();
+        engine.registerDrugs(presets);
+        engine.setWeight(60.0);
+        final nowH = DateTime.now().millisecondsSinceEpoch / 3600000.0;
+        engine.addDose(
+          DoseRecord(
+            doseId: 'c-ev',
+            drugId: 'hrt_ev',
+            doseAmount: 4.0,
+            timestamp: nowH - 24.0,
+            route: 'injection',
+          ),
+        );
+        final ddiConfig = DdiConfig.fromJson(loadBundledDdiConfigJsonSync());
+        final doses = engine.getAllDoses();
+        final activeDrugs = extractActiveDrugsForRecompute(
+          doses,
+          engine.drugsById,
+        );
+
+        PkpdRecomputeRequest makeReq(int gen, double weight) =>
+            PkpdRecomputeRequest(
+              generation: gen,
+              doses: doses,
+              drugsById: activeDrugs,
+              labResults: const [],
+              calibrationModel: CalibrationModelType.ratio,
+              weightKg: weight,
+              ddiConfig: ddiConfig,
+              nowH: nowH,
+            );
+
+        final worker = PkpdRecomputeWorker();
+        addTearDown(worker.dispose);
+
+        // Warm up persistent isolate (dispatch #1)
+        final warmup = await worker.compute(makeReq(1, 60.0));
+        expect(warmup.generation, 1);
+        expect(worker.dispatchedCount, 1);
+
+        // Fire 12 rapid burst requests synchronously while dispatch #2 is in flight.
+        // Intermediate queued requests (gen 3..12) must be cancelled immediately
+        // without queuing into the Isolate mailbox; only gen 2 (in-flight) and
+        // gen 13 (conflated latest) should be dispatched!
+        var cancelledCount = 0;
+        final futures = <Future<PkpdRecomputeResponse?>>[];
+        for (var gen = 2; gen <= 13; gen++) {
+          final f = worker
+              .compute(makeReq(gen, 50.0 + gen.toDouble()))
+              .then<PkpdRecomputeResponse?>((r) => r)
+              .catchError(
+                (Object e) {
+                  if (e is PkpdWorkerCancelledException) {
+                    cancelledCount += 1;
+                    return null;
+                  }
+                  throw e;
+                },
+              );
+          futures.add(f);
+        }
+
+        final results = await Future.wait(futures);
+        final latest = results.last;
+        expect(latest, isNotNull);
+        expect(latest!.generation, 13);
+        expect(cancelledCount, equals(10));
+        // Total dispatches: 1 (warmup) + 1 (gen 2 in-flight) + 1 (gen 13 latest) = 3
+        expect(worker.dispatchedCount, lessThanOrEqualTo(3));
+      },
+    );
   });
 }

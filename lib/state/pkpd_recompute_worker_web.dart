@@ -13,9 +13,11 @@ class PkpdWorkerCancelledException implements Exception {
 /// the browser event loop (avoids unsupported `dart:isolate` imports on Web).
 class PkpdRecomputeWorker {
   bool _disposed = false;
+  int _dispatchedCount = 0;
 
   bool get isRunning => false;
   bool get isDisposed => _disposed;
+  int get dispatchedCount => _dispatchedCount;
 
   Future<PkpdRecomputeResponse> compute(PkpdRecomputeRequest request) {
     if (_disposed) {
@@ -23,6 +25,7 @@ class PkpdRecomputeWorker {
         const PkpdWorkerCancelledException(),
       );
     }
+    _dispatchedCount += 1;
     return Future<PkpdRecomputeResponse>.value(
       runPkpdRecomputePipeline(request),
     );
