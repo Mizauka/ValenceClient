@@ -222,6 +222,70 @@ class LoadedDrugLibraryDataset {
   int get drugCount => rawDrugs.length;
 }
 
+/// Lightweight external drug library reference stored inside backup envelopes
+/// (`drugLibraries` external slice, §20.10) so missing libraries can be restored
+/// after migrating to a fresh empty-catalog install.
+class BackupDrugLibraryRef {
+  const BackupDrugLibraryRef({
+    required this.id,
+    required this.name,
+    this.version = '1.0.0',
+    this.sourceKind = DrugLibrarySourceKind.zip,
+    this.sourceUrl,
+    this.enabled = true,
+    this.enabledDatasetIds = const {},
+  });
+
+  final String id;
+  final String name;
+  final String version;
+  final DrugLibrarySourceKind sourceKind;
+  final String? sourceUrl;
+  final bool enabled;
+  final Set<String> enabledDatasetIds;
+
+  bool get canRestoreFromUrl =>
+      sourceUrl != null && sourceUrl!.trim().isNotEmpty;
+
+  Map<String, dynamic> toJson() => <String, dynamic>{
+    'id': id,
+    'name': name,
+    'version': version,
+    'sourceKind': sourceKind.id,
+    if (sourceUrl != null && sourceUrl!.trim().isNotEmpty)
+      'sourceUrl': sourceUrl!.trim(),
+    'enabled': enabled,
+    'enabledDatasetIds': enabledDatasetIds.toList()..sort(),
+  };
+
+  static BackupDrugLibraryRef? fromJson(dynamic raw) {
+    if (raw is! Map) return null;
+    final m = Map<String, dynamic>.from(raw);
+    final id = m['id']?.toString().trim() ?? '';
+    final name = m['name']?.toString().trim() ?? '';
+    if (id.isEmpty || name.isEmpty) return null;
+    final rawUrl = m['sourceUrl']?.toString().trim();
+    final enabledIds = <String>{};
+    if (m['enabledDatasetIds'] is List) {
+      for (final item in m['enabledDatasetIds'] as List) {
+        final s = item?.toString().trim() ?? '';
+        if (s.isNotEmpty) enabledIds.add(s);
+      }
+    }
+    return BackupDrugLibraryRef(
+      id: id,
+      name: name,
+      version: m['version']?.toString().trim().isNotEmpty == true
+          ? m['version'].toString().trim()
+          : '1.0.0',
+      sourceKind: DrugLibrarySourceKind.fromId(m['sourceKind']?.toString()),
+      sourceUrl: (rawUrl != null && rawUrl.isNotEmpty) ? rawUrl : null,
+      enabled: m['enabled'] != false,
+      enabledDatasetIds: Set.unmodifiable(enabledIds),
+    );
+  }
+}
+
 /// Fully hydrated drug library stored in the encrypted Drift database.
 class InstalledDrugLibrary {
   const InstalledDrugLibrary({
@@ -279,6 +343,16 @@ class InstalledDrugLibrary {
     }
     return count;
   }
+
+  BackupDrugLibraryRef toBackupRef() => BackupDrugLibraryRef(
+    id: id,
+    name: name,
+    version: version,
+    sourceKind: sourceKind,
+    sourceUrl: sourceUrl,
+    enabled: enabled,
+    enabledDatasetIds: enabledDatasetIds,
+  );
 
   InstalledDrugLibrary copyWith({
     DrugLibraryManifest? manifest,

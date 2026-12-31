@@ -4,8 +4,8 @@
 
 ## §30.1 数据集资产
 
-- 契约测试覆盖 8 个数据集：核心资产（`coreDrugAssets`）+ 按组登记的日志资产（`journalAssetsByGroupId`）。
-- README 记的数据规模是 2,970 种物质；以包内实际内容为准。
+- 自 §10.9 起，客户端运行时默认不内置任何药物数据集，所有药物与 DDI 均由用户通过 §30.9 外部药物库（仓库链接 / ZIP / JSON）或手建自定义单药导入。
+- `valence_drug_data_list` 仍作为 `dev_dependencies` 跨包契约测试夹具与首个标准外部药物库示范仓：其 `main` 分支已完成 RC/黑区清理（7 个数据集共 586 种药物与 510 份说明书，见 §10.9），在下一个正式 tag 发布并执行 `scripts/bump.sh` 前，本仓契约测试暂固定在已发 tag `v0.2.0-alpha.6`。
 - 每个数据集都是一个 JSON 数组或 `{ "drugs": [...] }`；字段命名 snake_case。
 
 ## §30.2 `DrugRecord` 必填字段
@@ -47,10 +47,10 @@
 
 ## §30.6 DDI 配置加载
 
-- 配置来自 `valence_drug_data_list` 的内置资源，经 `DdiConfig.fromJson(json, strict: true)` 解析（`lib/state/engine_store.dart`）。
+- 运行时 DDI 规则来自用户已安装并启用的外部药物库（§30.9 `ddi[]`），由 `lib/state/engine_store.dart` 合并去重后经 `DdiConfig.fromJson` 加载；未安装药物库时为空（`DdiConfig.empty`）。
+- 跨包契约测试继续以 `DdiConfig.fromJson(json, strict: true)` 校验 `valence_drug_data_list` 中的参考 DDI 配置。
 - 解析失败或资源缺失时退化为 `DdiConfig.empty`，UI 显示为空，不让应用崩溃。
-- README 记的现状是 16 个类别、54 条规则；数字随包版本变，以包内实际内容为准。
-- 界面只展示用户已启用分类中的类别。
+- 界面只展示用户已启用分类/数据集中的类别。
 
 ## §30.7 严重度
 
@@ -122,3 +122,36 @@
   - 直链 `.zip` URL 或本地 `.zip` 文件：解压后定位 `valence_library.json`（兼容 GitHub Download ZIP 的单层顶层目录）；若 ZIP 内无清单则自动扫描包内 `.json` 药物数组文件打包为药物库；
   - 本地 `.json` 文件：继续兼容旧版扁平 JSON 药物数组，自动封装为单个药物库。
 - **ID 冲突策略**：同库 `id` 重复导入视为覆盖更新；跨库重复 `drug_id` 按启用库列表顺序后载入覆盖或保留原始 `drug_id`（以便与已记录剂量和 DDI 匹配），用户手建单药（`DrugSource.custom`）始终独立保存。
+
+## §30.10 药理洗脱期字段（`ddi_washout_h`）
+
+`DrugRecord` 可选顶层数值字段，用于为长洗脱或不可逆抑制剂声明超出主观药效时程的 DDI 活跃保护期（单位：小时）：
+
+| 字段 | 类型 | 必填 | 约束与语义 |
+| --- | --- | --- | --- |
+| `ddi_washout_h` | number | 否 | 存在且非 `null` 时必须为有限正数（`> 0`）；覆盖氟西汀/去甲氟西汀（数周洗脱）或不可逆 MAOI（336 h / 14 天）等临床洗脱期 |
+
+校验与计算规则：
+- 严格模式（`strict: true`）：字段存在但非数值、非有限数或 `<= 0` 时直接抛 `FormatException`。
+- 用户自定义药（§20.8 宽容恢复）：无效值丢弃并记警告，不阻断药物主体解析。
+- DDI 活跃窗口判定：单次给药的活跃截止时间取 `max(effectOverH, pkClearanceEndH, doseTimeH + ddi_washout_h)`（缺省 `ddi_washout_h` 时取前两项最大值）。
+
+## §30.11 活性代谢物链路字段（`active_metabolite`）
+
+`DrugRecord` 可选顶层对象字段，用于描述「母药 → 活性代谢物」一阶串联转化（如氟西汀 → 去甲氟西汀、文拉法辛 → ODV、利培酮 → 9-OH-利培酮、地西泮 → 去甲地西泮、右美沙芬 → DXO），由引擎经 `stable3StepAmount` 求解：
+
+| 字段 | 类型 | 必填 | 约束与语义 |
+| --- | --- | --- | --- |
+| `name` | string | 是 | 代谢物非空英文名 |
+| `zh_name` | string | 否 | 代谢物中文展示名 |
+| `formation_frac` | number | 是 | 母药转化为该活性代谢物的分数，`∈ (0, 1]` |
+| `half_life` | number | 是 | 代谢物消除半衰期（小时），`> 0` |
+| `volume_of_distribution` | number | 是 | 代谢物表观分布容积（L/kg），`> 0` |
+| `molecular_weight` | number | 否 | 代谢物分子量（g/mol），存在时须 `> 0` |
+| `k_form` | number | 否 | 母药转化速率常数（`h⁻¹`），存在时须 `> 0`；缺省时沿用母药消除速率 $k_e$ |
+| `potency_ratio` | number | 否 | 相对母药的药效等效权重，存在时须 `> 0`；缺省 `1.0` |
+| `ddi_class` | string | 否 | 代谢物独立所属的 DDI 类别 ID；若填写则必须存在于已加载的 DDI 类别表中 |
+
+校验规则：
+- 严格模式（`strict: true`）：字段存在且非 `null` 时必须为对象，缺任一必填子字段或数值越界直接抛 `FormatException`；非空 `ddi_class` 在跨包契约测试中校验其归属合法性。
+- 用户自定义药（§20.8 宽容恢复）：若 `active_metabolite` 损坏或越界，丢弃该子对象并记一条警告，保留母药主记录。

@@ -1080,14 +1080,34 @@ class _SettingsPanelState extends State<SettingsPanel> {
         stats.repairedDrugs,
         stats.skippedDrugs,
         stats.skippedDoses,
+        deferredDoses: stats.deferredDoses,
       );
       final summary = '$baseSummary$diagSuffix';
       setState(() => _syncMessage = summary);
+      final needsLibraryRecovery =
+          stats.deferredDoses > 0 ||
+          ctrl.engine.pendingLibraryRestores.isNotEmpty ||
+          ctrl.engine.hasUnresolvedDoseDrugs;
       ctrl.toast.show(
         summary,
-        tone: (stats.skippedDrugs > 0 || stats.skippedDoses > 0)
+        tone: (stats.skippedDrugs > 0 ||
+                stats.skippedDoses > 0 ||
+                needsLibraryRecovery)
             ? VlToastTone.warning
             : VlToastTone.success,
+        duration: needsLibraryRecovery
+            ? const Duration(seconds: 7)
+            : const Duration(seconds: 4),
+        actionLabel: needsLibraryRecovery
+            ? ctrl.messages.drugLibraries.openLibraryManagerBtn
+            : null,
+        onAction: needsLibraryRecovery
+            ? () {
+                if (mounted) {
+                  unawaited(showDrugLibrariesDialog(context, ctrl));
+                }
+              }
+            : null,
       );
     } on UnsupportedBackupVersionException catch (e) {
       if (!mounted) return;

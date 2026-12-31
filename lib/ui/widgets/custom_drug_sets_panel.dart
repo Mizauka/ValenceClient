@@ -60,12 +60,35 @@ class _CustomDrugSetsPanelState extends State<CustomDrugSetsPanel> {
   bool _importingUrl = false;
   bool _importingFile = false;
   String? _updatingId;
+  String? _restoringId;
   bool _deleting = false;
 
   @override
   void dispose() {
     _urlCtrl.dispose();
     super.dispose();
+  }
+
+  Future<void> _restorePendingLibrary(BackupDrugLibraryRef ref) async {
+    if (_restoringId != null) return;
+    setState(() => _restoringId = ref.id);
+    final dlm = widget.ctrl.messages.drugLibraries;
+    try {
+      final restored = await widget.ctrl.engine.restorePendingLibrary(ref.id);
+      if (!mounted) return;
+      widget.ctrl.toast.show(
+        dlm.restoreSuccessToast(restored.name, restored.totalDrugCount),
+        tone: VlToastTone.success,
+      );
+    } on Object catch (e) {
+      if (!mounted) return;
+      widget.ctrl.toast.show(
+        dlm.importFailedToast(e.toString()),
+        tone: VlToastTone.error,
+      );
+    } finally {
+      if (mounted) setState(() => _restoringId = null);
+    }
   }
 
   Future<void> _importFromUrl() async {
@@ -223,6 +246,8 @@ class _CustomDrugSetsPanelState extends State<CustomDrugSetsPanel> {
       builder: (context, _) {
         final dlm = ctrl.messages.drugLibraries;
         final libraries = ctrl.engine.installedLibraries;
+        final pendingRestores = ctrl.engine.pendingLibraryRestores;
+        final pendingLegacyDoses = ctrl.engine.pendingLegacyDoseCount;
         final busy = _importingUrl || _importingFile;
 
         return Column(
@@ -285,6 +310,15 @@ class _CustomDrugSetsPanelState extends State<CustomDrugSetsPanel> {
                 ),
               ],
             ),
+            if (pendingRestores.isNotEmpty || pendingLegacyDoses > 0) ...[
+              const SizedBox(height: 12),
+              _buildPendingRecoveryCard(
+                context,
+                pendingRestores,
+                pendingLegacyDoses,
+                dlm,
+              ),
+            ],
             const SizedBox(height: 12),
             if (libraries.isEmpty)
               Container(
@@ -322,6 +356,147 @@ class _CustomDrugSetsPanelState extends State<CustomDrugSetsPanel> {
           ],
         );
       },
+    );
+  }
+
+  Widget _buildPendingRecoveryCard(
+    BuildContext context,
+    List<BackupDrugLibraryRef> pendingRestores,
+    int pendingLegacyDoses,
+    DrugLibraryMessages dlm,
+  ) {
+    final t = context.vl;
+    final scale = context.vlScale;
+    return Container(
+      key: const ValueKey('drug-libraries-pending-restore'),
+      decoration: BoxDecoration(
+        color: t.warning.soft,
+        border: Border(left: BorderSide(color: t.warning.base, width: 3)),
+      ),
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (pendingRestores.isNotEmpty) ...[
+            Text(
+              dlm.pendingRestoreTitle,
+              style: TextStyle(
+                color: t.warning.text,
+                fontSize: scale.fontSm,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              dlm.pendingRestoreDesc,
+              style: TextStyle(
+                color: t.textSecondary,
+                fontSize: scale.fontXs,
+                height: 1.45,
+              ),
+            ),
+            const SizedBox(height: 8),
+            for (var i = 0; i < pendingRestores.length; i++) ...[
+              if (i > 0) const SizedBox(height: 6),
+              _buildPendingRestoreRow(context, pendingRestores[i], dlm),
+            ],
+          ],
+          if (pendingLegacyDoses > 0) ...[
+            if (pendingRestores.isNotEmpty) const SizedBox(height: 8),
+            Text(
+              dlm.pendingDeferredDosesNotice(pendingLegacyDoses),
+              key: const ValueKey('drug-libraries-deferred-doses-notice'),
+              style: TextStyle(
+                color: t.warning.text,
+                fontSize: scale.fontXs,
+                fontWeight: FontWeight.w600,
+                height: 1.45,
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPendingRestoreRow(
+    BuildContext context,
+    BackupDrugLibraryRef ref,
+    DrugLibraryMessages dlm,
+  ) {
+    final t = context.vl;
+    final scale = context.vlScale;
+    final isRestoring = _restoringId == ref.id;
+    return Container(
+      key: ValueKey('drug-library-pending-${ref.id}'),
+      color: t.bgBase,
+      padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '${ref.name} · v${ref.version}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: t.textPrimary,
+                        fontSize: scale.fontSm,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      ref.canRestoreFromUrl
+                          ? ref.sourceUrl!
+                          : dlm.pendingLocalImportHint,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: t.textMuted,
+                        fontSize: scale.fontXs,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  if (ref.canRestoreFromUrl)
+                    VlButton(
+                      key: ValueKey('drug-library-restore-${ref.id}'),
+                      size: VlButtonSize.sm,
+                      variant: VlButtonVariant.primary,
+                      icon: 'download',
+                      disabled: _restoringId != null,
+                      onPressed: () => _restorePendingLibrary(ref),
+                      child: Text(
+                        isRestoring ? dlm.restoringBtn : dlm.restoreNowBtn,
+                      ),
+                    ),
+                  VlButton(
+                    key: ValueKey('drug-library-dismiss-pending-${ref.id}'),
+                    size: VlButtonSize.sm,
+                    variant: VlButtonVariant.ghost,
+                    disabled: _restoringId != null,
+                    onPressed: () =>
+                        widget.ctrl.engine.dismissPendingLibraryRestore(ref.id),
+                    child: Text(dlm.dismissBtn),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 
