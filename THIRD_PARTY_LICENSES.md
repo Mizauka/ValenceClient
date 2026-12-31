@@ -39,6 +39,6 @@ SOFTWARE.
 
 ## Valence Ecosystem Libraries
 
-- **ValencePKPD** (https://github.com/Mizauka/ValencePKPD) — MIT License (includes Oyama's HRT Tracker MIT notice)
+- **ValencePKPD** (https://github.com/Mizauka/ValencePKPD) — GNU General Public License v3.0 (includes Oyama's HRT Tracker MIT notice)
 - **ValenceDrugDataList** (https://github.com/Mizauka/ValenceDrugDataList) — MIT License (package code; includes Oyama's HRT Tracker MIT notice) / CC BY-SA 4.0 (datasets)
 - **ValanceUIFlutter** (https://github.com/Mizauka/ValanceUIFlutter) — MIT License

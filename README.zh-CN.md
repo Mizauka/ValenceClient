@@ -18,10 +18,10 @@
 |---|---|
 | 版本 | `3.0.0-alpha.7` |
 | 平台 | Windows 10/11 · Android · iOS（未签名构建） · Web（Wasm + JS） |
-| 引擎 | [`valence_pkpd`](https://github.com/Mizauka/ValencePKPD) — 纯 Dart，MIT |
+| 引擎 | [`valence_pkpd`](https://github.com/Mizauka/ValencePKPD) — 纯 Dart，GPL-3.0 |
 | 设计系统 | [`valance_ui`](https://github.com/Mizauka/ValanceUIFlutter) — MIT |
 | 数据集 | 默认空库（`§10.9`）；可选标准外部药物库 [`valence_drug_data_list`](https://github.com/Mizauka/ValenceDrugDataList) — 586 种常见/临床物质（不含 RC），CC BY-SA 4.0 |
-| 许可 | 应用 GPL-3.0 · 数据 CC BY-SA 4.0 · 包 MIT |
+| 许可 | 应用与引擎 GPL-3.0 · 数据 CC BY-SA 4.0 · UI 包 MIT |
 
 ## 能做什么
 
