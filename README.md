@@ -23,7 +23,7 @@ Everything runs on your own device. No account, no analytics, no server.
 | Platforms | Windows 10/11 · Android · iOS (unsigned builds) · Web (Wasm + JS) |
 | Engine | [`valence_pkpd`](https://github.com/Mizauka/ValencePKPD) — pure Dart, MIT |
 | Design system | [`valance_ui`](https://github.com/Mizauka/ValanceUIFlutter) — MIT |
-| Datasets | [`valence_drug_data_list`](https://github.com/Mizauka/ValenceDrugDataList) — 2,970 substances, CC BY-SA 4.0 |
+| Datasets | Empty by default (`§10.9`); optional standard library [`valence_drug_data_list`](https://github.com/Mizauka/ValenceDrugDataList) — 586 curated substances (no RCs), CC BY-SA 4.0 |
 | App license | GPL-3.0 · data CC BY-SA 4.0 · packages MIT |
 
 ## What it does
@@ -91,7 +91,7 @@ Everything runs on your own device. No account, no analytics, no server.
 valence_app                    this repository (GPL-3.0)
 ├── valance_ui                 design system, charts chrome, gestures (MIT)
 ├── valence_pkpd               PK/PD, DDI, calibration, tolerance (MIT)
-└── valence_drug_data_list     datasets + manifest (code MIT, data CC BY-SA)
+└── valence_drug_data_list     dev contract fixture & external standard library (code MIT, data CC BY-SA)
         └── contract-tested against valence_pkpd
 ```
 
@@ -106,15 +106,18 @@ lib/
   engine/        # re-export barrel for valence_pkpd
   features/      # feelings (domain / state / ui)
   i18n/          # 4 locales + domain message bundles
-  services/      # platform bridges (IO, window chrome, accents)
+  services/      # platform bridges (IO, encrypted DB, external library loader)
   state/         # stores: engine, workbench, settings, colors, persistence
   ui/            # shell, panels, views, charts, widgets
-test/            # engine, state, ui, contract, goldens
+test/            # engine, state, ui, architecture, contract, goldens
 ```
 
 The engine is pure Dart with no Flutter import, so it runs under `dart test`,
-in an isolate, or on a CLI. The datasets are validated in CI by a contract test
-that parses all 2,970 records strictly through the engine.
+in an isolate, or on a CLI. Fresh installs ship with zero built-in drugs
+(`§10.9`); users import standardized external drug libraries (`valence_library.json`
+via GitHub repository URL or local `.zip` / `.json`) or create custom drugs
+directly. Reference datasets are validated in CI by a strict cross-package
+contract test against the engine.
 
 ## Platforms
 
@@ -131,8 +134,8 @@ Requirements: **Flutter 3.50.1 (stable) / Dart 3.14+**. Material 3 ships as the
 `material_ui` package in this SDK line.
 
 ```bash
-git clone https://github.com/Mizauka/ValanceFlutter.git
-cd ValanceFlutter
+git clone https://github.com/Mizauka/ValenceClient.git
+cd ValenceClient
 flutter pub get
 flutter run -d windows        # or a connected Android / iOS device
 ```
@@ -196,22 +199,28 @@ Web build to GitHub Pages.
 
 ## Data and provenance
 
-The bundled datasets are **not** hand-waved: each record carries a model type,
-route parameters, units and a DDI class, and the test suite refuses to ship a
-record without a positive volume of distribution, half-life, absorption rate
-and bioavailability.
+Valence installs with an **empty drug catalog** (`§10.9`). You can import any
+standardized drug library (`valence_library.json`, see `spec/30-dataset-and-ddi.md`
+`§30.9`) from a GitHub repository URL or a local `.zip` / `.json` archive, or
+create individual custom drugs offline. Imported libraries are stored locally in
+the encrypted database so the app remains 100% offline-capable afterward.
+
+The companion standard reference library
+[`ValenceDrugDataList`](https://github.com/Mizauka/ValenceDrugDataList) ships
+586 curated substances across 7 datasets (510 package inserts, zero research
+chemicals / `black_zone`), strictly validated so every PK record carries positive
+volume of distribution, half-life, absorption rate, and bioavailability:
 
 | Dataset | Contents |
 |---|---|
-| `hrtDrugs.json` | 18 HRT substances (estradiol esters, CPA, bicalutamide, testosterone esters, progesterone, …) |
-| `general/*.json` | 175 OTC, supplement and prescription medicines |
-| `journal/common_psychoactive.json` | 17 common psychoactive substances |
-| `journal/prescription_psychiatric.json` | 195 psychiatric prescriptions |
-| `journal/china_class2.json` / `china_class1.json` | 100 / 1,087 reference entries |
-| `journal/black_zone.json` | 1,378 entries, hidden by default |
+| `hrtDrugs.json` | HRT / endocrine substances (estradiol esters, CPA, bicalutamide, testosterone esters, progesterone, …) |
+| `general/*.json` | Common OTC, supplements, and general prescription medicines |
+| `journal/common_psychoactive.json` | Common psychoactive substances |
+| `journal/prescription_psychiatric.json` | Psychiatric prescriptions |
+| `journal/china_class2.json` / `china_class1.json` | Controlled clinical & classical scheduled reference entries |
 
-Journal categories are **opt-in** and each carries its own risk notice; the DDI
-checker only exposes classes that belong to categories you enabled.
+Journal datasets are **opt-in** and carry explicit risk notices; the DDI checker
+only exposes classes belonging to libraries and datasets you have enabled.
 
 Model and data lineage, with thanks:
 
@@ -232,8 +241,8 @@ The app is not affiliated with any of the projects above.
 
 ## Privacy
 
-- No account, no analytics, no backend. The only network use is opening a link
-  you tap.
+- No account, no analytics, no backend. Network requests happen only when you
+  explicitly open a link or import/update an external drug library from a URL.
 - User data and privacy-sensitive preferences are stored in a full-database
   encrypted Drift SQLite vault (`SQLite3MultipleCiphers`, with `sqlite3mc.wasm`
   + IndexedDB on Web), protected by a random 256-bit key in OS secure storage
@@ -256,7 +265,7 @@ a source.
 ## License
 
 - **Application code** — GNU GPL v3.0, see [`LICENSE`](LICENSE).
-- **Bundled datasets** — CC BY-SA 4.0, see [`LICENSE-DATA`](LICENSE-DATA).
+- **Reference datasets** — CC BY-SA 4.0, see [`LICENSE-DATA`](LICENSE-DATA).
 - **Ecosystem packages** — MIT (`valance_ui`, `valence_pkpd`, and the code of
   `valence_drug_data_list`).
 - **Third-party notices** — [`THIRD_PARTY_LICENSES.md`](THIRD_PARTY_LICENSES.md).

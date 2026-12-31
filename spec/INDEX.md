@@ -25,5 +25,5 @@
 | 契约 | 位置 | 本仓怎么用 |
 | --- | --- | --- |
 | PK/PD 引擎 API | `valence_pkpd` v0.2.0-alpha.6（Git tag） | `lib/engine/index.dart` 整包再导出 |
-| 设计系统 | `valance_ui` v0.5.0-alpha.20（Git tag） | 主题、图表外壳、手势、分段控件 |
-| 数据集与 DDI 配置 | `valence_drug_data_list` v0.2.0-alpha.6（Git tag） | 内置资源，严格解析；契约测试在 `test/contract/` |
+| 设计系统 | `valance_ui` v0.5.0-alpha.32（Git tag） | 主题、图表外壳、手势、分段控件 |
+| 数据集与 DDI 配置 | `valence_drug_data_list` v0.2.0-alpha.6（Git tag，`dev_dependencies`） | 仅作跨包契约测试夹具（`test/contract/`）及独立标准外部药物库示范源（§10.9、§30.9） |
