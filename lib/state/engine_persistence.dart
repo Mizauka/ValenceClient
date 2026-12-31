@@ -539,6 +539,10 @@ class EnginePersistence {
       if (plans.isNotEmpty) {
         payload['plans'] = plans.map((p) => p.toJson()).toList();
       }
+      final phys = engine.getPhysiology();
+      if (phys.hasExtendedProfile) {
+        payload['physiology'] = phys.toJson();
+      }
       if (extraSections != null && extraSections.isNotEmpty) {
         extraSections.forEach((key, value) {
           if (!coreBackupKeys.contains(key)) {
@@ -548,6 +552,45 @@ class EnginePersistence {
       }
     }
     return payload;
+  }
+
+  /// Serializes reserved physiology extension hooks (`lean_body_mass_kg_override`,
+  /// `age_years`, `cyp_phenotypes`) for storage in `DbUserProfiles.physiologyExtrasJson`.
+  static String? encodePhysiologyExtras(UserPhysiology physiology) {
+    final map = <String, dynamic>{
+      if (physiology.validLeanBodyMassOverrideKg != null)
+        'lean_body_mass_kg_override': physiology.validLeanBodyMassOverrideKg,
+      if (physiology.validAgeYears != null)
+        'age_years': physiology.validAgeYears,
+      if (physiology.cypPhenotypes.isNotEmpty)
+        'cyp_phenotypes': physiology.cypPhenotypes,
+    };
+    return map.isEmpty ? null : jsonEncode(map);
+  }
+
+  /// Reconstructs [UserPhysiology] from a [DbUserProfileRow] (schema v3).
+  static UserPhysiology physiologyFromDbRow(DbUserProfileRow row) {
+    Map<String, dynamic> extras = const {};
+    final rawExtras = row.physiologyExtrasJson;
+    if (rawExtras != null && rawExtras.isNotEmpty) {
+      try {
+        final decoded = jsonDecode(rawExtras);
+        if (decoded is Map) {
+          extras = Map<String, dynamic>.from(decoded);
+        }
+      } on Object catch (e) {
+        appLog('EnginePersistence.physiologyFromDbRow skipped bad extras: $e');
+      }
+    }
+    return UserPhysiology.fromJson({
+      ...extras,
+      'weight_kg': row.weightKg,
+      if (row.heightCm != null) 'height_cm': row.heightCm,
+      if (row.bodyFatPercent != null) 'body_fat_percent': row.bodyFatPercent,
+      if (row.albuminGL != null) 'albumin_g_l': row.albuminGL,
+      if (row.baselineShbgNmolL != null)
+        'baseline_shbg_nmol_l': row.baselineShbgNmolL,
+    }, fallbackWeightKg: row.weightKg);
   }
 
   static Map<String, String> exportFolderFiles({
@@ -626,9 +669,17 @@ class EnginePersistence {
                 plansFlag)) {
           await db.transaction(() async {
             if (user) {
+              final phys = engine.getPhysiology();
               await db.saveUserProfile(
-                weightKg: engine.getWeight(),
+                weightKg: phys.safeWeightKg,
                 calibrationModel: engine.getCalibrationModel().id,
+                heightCm: phys.validHeightCm,
+                bodyFatPercent: phys.validBodyFatPercent,
+                albuminGL: (phys.validAlbuminGL - kDefaultAlbuminGL).abs() > 1e-6
+                    ? phys.validAlbuminGL
+                    : null,
+                baselineShbgNmolL: phys.validBaselineShbgNmolL,
+                physiologyExtrasJson: encodePhysiologyExtras(phys),
               );
               final labRows = [
                 for (final lab in engine.getLabResults())

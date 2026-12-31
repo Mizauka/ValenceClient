@@ -9,6 +9,7 @@ import 'domains/feelings_messages.dart';
 import 'domains/insights_tools_messages.dart';
 import 'domains/library_safety_messages.dart';
 import 'domains/onboarding_inventory_messages.dart';
+import 'domains/physiology_shbg_messages.dart';
 import 'domains/timeline_home_messages.dart';
 import 'domains/tolerance_stats_messages.dart';
 import 'domains/vault_security_messages.dart';
@@ -28,6 +29,7 @@ export 'domains/feelings_messages.dart';
 export 'domains/insights_tools_messages.dart';
 export 'domains/library_safety_messages.dart';
 export 'domains/onboarding_inventory_messages.dart';
+export 'domains/physiology_shbg_messages.dart';
 export 'domains/timeline_home_messages.dart';
 export 'domains/tolerance_stats_messages.dart';
 export 'domains/vault_security_messages.dart';
@@ -57,6 +59,8 @@ extension TvpDomainMessages on TvpMessages {
       getTimelineHomeMessages(_resolvedLocale);
   OnboardingInventoryMessages get onboardingInventory =>
       getOnboardingInventoryMessages(_resolvedLocale);
+  PhysiologyShbgMessages get physiologyShbg =>
+      getPhysiologyShbgMessages(_resolvedLocale);
   InsightsToolsMessages get insightsTools =>
       getInsightsToolsMessages(_resolvedLocale);
   VaultSecurityMessages get vaultSecurity =>

@@ -161,6 +161,7 @@ abstract class _EngineStoreBase extends ChangeNotifier {
   List<SubstanceToleranceState> _toleranceStates = const [];
   DdiConfig _ddiConfig = DdiConfig.empty;
   List<ActiveDdiWarning> _activeDdiWarnings = const [];
+  E2ShbgPrediction? _e2ShbgPrediction;
 
   bool get isReady => _ready;
   bool get isLoading => _loading;
@@ -177,6 +178,7 @@ abstract class _EngineStoreBase extends ChangeNotifier {
   int get appliedRecomputeGeneration => _appliedGeneration;
 
   double get weight => _engine.getWeight();
+  UserPhysiology get physiology => _engine.getPhysiology();
   List<DrugRecord> get allDrugs => _allDrugs;
   bool get hasUnresolvedDoseDrugs =>
       _engine.getAllDoses().any((dose) => _engine.getDrug(dose.drugId) == null);
@@ -221,9 +223,10 @@ abstract class _EngineStoreBase extends ChangeNotifier {
   }
   DdiConfig get ddiConfig => _ddiConfig;
   List<ActiveDdiWarning> get activeDdiWarnings => _activeDdiWarnings;
+  E2ShbgPrediction? get e2ShbgPrediction => _e2ShbgPrediction;
 
   /// Read-only cross-domain snapshot of concentrations, PD effects, target
-  /// occupancy, receptor tolerance, active DDIs, and 24h doses at [epochH].
+  /// occupancy, receptor tolerance, active DDIs, E2 SHBG, and 24h doses at [epochH].
   ///
   /// Designed as the stable anti-corruption port for future Mood/Feelings and
   /// Multiplicity/Plurality modules.
@@ -241,6 +244,8 @@ abstract class _EngineStoreBase extends ChangeNotifier {
     resolveDrug: _engine.getDrug,
     ddiConfig: _ddiConfig,
     weightKg: _engine.getWeight(),
+    physiology: _engine.getPhysiology(),
+    e2ShbgPrediction: _e2ShbgPrediction,
     applyTolerance: applyTolerance,
   );
 
@@ -286,7 +291,7 @@ abstract class _EngineStoreBase extends ChangeNotifier {
     for (final d in _engine.getAllDrugs().toList()) {
       _engine.removeDrug(d.drugId);
     }
-    _engine.setWeight(60.0);
+    _engine.setPhysiology(const UserPhysiology());
     _engine.setCalibrationModel(CalibrationModelType.ratio);
     _presetDrugs.clear();
     _presetDdiConfig = null;
@@ -313,6 +318,7 @@ abstract class _EngineStoreBase extends ChangeNotifier {
     _effectSummaries = const [];
     _toleranceStates = const [];
     _activeDdiWarnings = const [];
+    _e2ShbgPrediction = null;
     _pendingUndo = null;
     if (_ownsDb && _db != null) {
       unawaited(_db!.close());
@@ -497,8 +503,9 @@ abstract class _EngineStoreBase extends ChangeNotifier {
       // 1. Load user profile & lab results from encrypted Drift DB
       final profile = await db.loadUserProfile();
       if (profile != null) {
-        if (profile.weightKg >= 10 && profile.weightKg <= 400) {
-          _engine.setWeight(profile.weightKg);
+        final phys = EnginePersistence.physiologyFromDbRow(profile);
+        if (phys.safeWeightKg >= 10 && phys.safeWeightKg <= 400) {
+          _engine.setPhysiology(phys);
         }
         _engine.setCalibrationModel(
           CalibrationModelType.fromId(profile.calibrationModel),
@@ -837,6 +844,7 @@ abstract class _EngineStoreBase extends ChangeNotifier {
     labResults: _labResults,
     calibrationModel: _calibModel,
     weightKg: _engine.getWeight(),
+    physiology: _engine.getPhysiology(),
     ddiConfig: _ddiConfig,
     nowH: DateTime.now().millisecondsSinceEpoch / 3600000.0,
     dirtyGroups: dirtyGroups,
@@ -857,6 +865,7 @@ abstract class _EngineStoreBase extends ChangeNotifier {
     _effectSummaries = resp.effectSummaries;
     _toleranceStates = resp.toleranceStates;
     _activeDdiWarnings = resp.activeDdiWarnings;
+    _e2ShbgPrediction = resp.e2ShbgPrediction;
   }
 
   void _recompute({Set<String>? dirtyGroups}) {
@@ -965,6 +974,7 @@ abstract class _EngineStoreBase extends ChangeNotifier {
       config: _ddiConfig,
       nowH: nowH,
       weightKg: _engine.getWeight(),
+      physiology: _engine.getPhysiology(),
       pkResults: _calibratedPkResults,
     );
     var changed = next.length != _activeDdiWarnings.length;

@@ -524,7 +524,21 @@ mixin _EngineStoreMutationsMixin on _EngineStoreBase {
       _recompute();
       _notify();
     }
-    await _persistUser();
+    await _persistSlices(user: true, syncFolder: true);
+  }
+
+  Future<void> setPhysiology(
+    UserPhysiology physiology, {
+    bool debounce = false,
+  }) async {
+    _engine.setPhysiology(physiology);
+    if (debounce) {
+      scheduleRecompute();
+    } else {
+      _recompute();
+      _notify();
+    }
+    await _persistSlices(user: true, syncFolder: true);
   }
 
   Future<DrugRecord> addDrug(Map<String, dynamic> rawDrug) async {
@@ -915,12 +929,16 @@ mixin _EngineStoreMutationsMixin on _EngineStoreBase {
     final userSlice = ValenceUserData.fromJson(
       {
         if (data['weight'] != null) 'weight_kg': data['weight'],
+        if (data['physiology'] is Map) 'physiology': data['physiology'],
         if (data['calibration'] != null) 'calibration': data['calibration'],
       },
       fallbackWeightKg: _engine.getWeight(),
+      fallbackPhysiology: _engine.getPhysiology(),
       fallbackModel: _engine.getCalibrationModel(),
     );
-    if (data['weight'] != null && userSlice.weightKg > 0) {
+    if (data['physiology'] is Map) {
+      _engine.setPhysiology(userSlice.physiology);
+    } else if (data['weight'] != null && userSlice.weightKg > 0) {
       _engine.setWeight(userSlice.weightKg);
     }
     var labsImported = 0;

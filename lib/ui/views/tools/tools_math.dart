@@ -328,6 +328,7 @@ InjectionSimulationSummary? simulateInjectableEster({
   required double doseMg,
   required double intervalDays,
   required double weightKg,
+  UserPhysiology? physiology,
   required bool steadyState,
 }) {
   if (doseMg <= 0 || intervalDays <= 0 || weightKg <= 0) return null;
@@ -359,6 +360,7 @@ InjectionSimulationSummary? simulateInjectableEster({
     doses: doses,
     drugsById: byId,
     weightKg: weightKg,
+    physiology: physiology,
   );
   if (outputs.isEmpty) return null;
   final out = outputs.first;

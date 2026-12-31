@@ -311,6 +311,7 @@ class DayDetailView extends StatelessWidget {
           pkResults: ctrl.engine.calibratedPkResults,
           effectSeries: ctrl.engine.effectSeries,
           weightKg: ctrl.engine.weight,
+          physiology: ctrl.engine.physiology,
           upToTimeH: dayEndH,
           windowStartH: tolWindowStartH,
           windowEndH: tolWindowEndH,

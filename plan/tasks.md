@@ -17,3 +17,4 @@
 | 11 | 补齐分层依赖与平台桥接架构守卫测试 | 新增 `test/architecture/layer_imports_hygiene_test.dart`，固化 `.agents/rules/architecture.md` 单向分层 import 规则与禁止 `ui/`/`features/` 直接使用 `dart:io`、`Platform.isX` 或 `MethodChannel` | — | 已完成 |
 | 12 | 补齐 spec/30 药理扩展字段契约 | 在 `spec/30-dataset-and-ddi.md` 登记 `ddi_washout_h`（§30.10）与 `active_metabolite`（§30.11）字段与严格解析规则，作为 `#3`、`#4` 前置契约 | — | 已完成 |
 | 13 | PK/PD P3 混合半机理分子动力学演进 | 引入可选 `molecular_pk` 层（动态 CYP/UGT/CES 酶池与 PK 级 DDI 曲线调制、Well-Stirred 首过、Vermeulen SHBG 游离激素平衡、脑内 $K_{p,uu}$ 与 $k_{\text{on}}/k_{\text{off}}$ 滞后、个体酶活性校准，详见 `plan/pkpd_todo.md` P3 #14–#18） | 4, 5 | 计划中 |
+| 14 | 引入 BMI/体脂率 PK/PD 体成分接口与 E2 HRT SHBG 预测 | 升级 `valence_pkpd` 至 `v0.3.0-alpha.3`，登记 §20.11 `physiology` 切片与 §30.12 `vd_scaling_mode`/`log_p` 预留字段，落地加密数据库 v3 迁移、设置页身高/BMI/体脂率配置、SHBG 化验组录入与 E2 HRT 动态 SHBG/游离 E2 预测面板 | 2, 4, 5 | 已完成 |

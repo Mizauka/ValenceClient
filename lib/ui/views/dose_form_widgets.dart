@@ -99,6 +99,7 @@ List<ActiveDdiWarning> evaluateCandidateDdiAlerts({
       getDrug: ctrl.engine.getDrug,
       config: ctrl.engine.ddiConfig,
       weightKg: ctrl.engine.weight,
+      physiology: ctrl.engine.physiology,
     ),
   );
 }

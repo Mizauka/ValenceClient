@@ -8,6 +8,7 @@ import '../../state/app_preferences_store.dart';
 import '../../state/app_scope.dart';
 import '../charts/valence_effect_chart.dart';
 import '../charts/valence_pk_chart.dart';
+import '../widgets/e2_shbg_prediction_card.dart';
 import '../widgets/home_stats_cards.dart';
 import 'curve/curve_card_builders.dart';
 import 'curve/curve_kpi_widgets.dart';
@@ -243,26 +244,39 @@ class _CurveWorkspaceState extends State<CurveWorkspace> {
         );
       }
       final Widget content = switch (id) {
-        HomeCardId.pk => ChartWithKpiSection(
-          chart: ValencePkChart(
-            compactStage: compactChart,
-            onWindowChanged: (w) {
-              if (_pkWindow != w && mounted) {
-                setState(() => _pkWindow = w);
-              }
-            },
-          ),
-          kpiTiles: [
-            for (final tile in pkTiles)
-              CurveKpiTileCard(
-                stripeColor: tile.color,
-                title: tile.name,
-                badgeLabel: tile.badgeLabel,
-                badgePrimaryTone: tile.badgePrimaryTone,
-                valueText: tile.currentText,
-                subText: msg.curve.peakText(tile.peakText, tile.peakTime),
-                severity: tile.severity,
+        HomeCardId.pk => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            ChartWithKpiSection(
+              chart: ValencePkChart(
+                compactStage: compactChart,
+                onWindowChanged: (w) {
+                  if (_pkWindow != w && mounted) {
+                    setState(() => _pkWindow = w);
+                  }
+                },
               ),
+              kpiTiles: [
+                for (final tile in pkTiles)
+                  CurveKpiTileCard(
+                    stripeColor: tile.color,
+                    title: tile.name,
+                    badgeLabel: tile.badgeLabel,
+                    badgePrimaryTone: tile.badgePrimaryTone,
+                    valueText: tile.currentText,
+                    subText: msg.curve.peakText(tile.peakText, tile.peakTime),
+                    severity: tile.severity,
+                  ),
+              ],
+            ),
+            if (ctrl.engine.e2ShbgPrediction != null) ...[
+              const SizedBox(height: 10),
+              E2ShbgPredictionCard(
+                prediction: ctrl.engine.e2ShbgPrediction!,
+                messages: msg.physiologyShbg,
+                compact: compactChart,
+              ),
+            ],
           ],
         ),
         HomeCardId.subjectiveEffect => ChartWithKpiSection(

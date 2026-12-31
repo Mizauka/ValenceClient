@@ -151,3 +151,22 @@
 3. **空库旧版 `ester`-only 剂量暂存**：
    - 导入缺少 `extras.drug_id` 但含非空 `ester` 的旧版剂量事件（或 §20.9 历史迁移产出的 `pending_legacy_doses_v1`）时，若当前已加载药物库无法解析该 `ester`，不得直接丢弃或提前删除 `pending_legacy_doses_v1`；应将其保留于加密 KV `pending_legacy_doses_v1` 并在 `BackupImportReport.deferredDoses` 中汇报。
    - 后续每当用户安装/启用药物库或新增自定义药物时，引擎自动重试解析暂存事件，解析成功即写入加密剂量表并重算曲线，仅在全部暂存事件解析完成后删除 `pending_legacy_doses_v1`。
+
+## §20.11 生理体成分与激素结合档案切片（`physiology`）
+
+为支持身高/BMI、体脂率驱动的 PK/PD 体成分缩放及 E2 HRT 场景下的 SHBG 与游离激素平衡预测，补充可选非核心顶层切片 `physiology`（不改变 `version = 2` 核心保留键 `coreBackupKeys`，旧版备份缺失该切片时按纯体重模式无损兼容）：
+
+| 字段 | 类型 | 必填 | 约束与说明 |
+| --- | --- | --- | --- |
+| `height_cm` | number | 否 | 身高（cm），合法范围 `[80, 260]`；用于推导 BMI、Mosteller BSA 与性别中性 Janmahasatian FFM |
+| `body_fat_percent` | number | 否 | 体脂率（%），合法范围 `[3, 70]`；存在时优先于 BMI 估算值 |
+| `lean_body_mass_kg_override` | number | 否 | 预留的直接去脂体重 / LBM 实测覆盖值（kg），合法范围 `[15, 200]` |
+| `albumin_g_l` | number | 否 | 血清白蛋白浓度（g/L），合法范围 `[15, 65]`，缺省 `43.0`（仅非默认值时导出） |
+| `baseline_shbg_nmol_l` | number | 否 | 用户未用药/基线 SHBG（nmol/L），合法范围 `[5, 300]`；缺省时由中性基线与 BMI/体脂修饰推导 |
+| `age_years` | number | 否 | 预留年龄字段（岁），合法范围 `[10, 120]` |
+| `cyp_phenotypes` | object | 否 | 预留药物基因组酶表型映射（如 `{"CYP2D6": "IM"}`），衔接 P3 M5 |
+
+导出与导入规则：
+- 仅当至少存在一项非默认扩展生理字段（`UserPhysiology.hasExtendedProfile == true`）时在全量备份顶层写入 `physiology` 对象，同时在文件夹同步的 `user.json` 中通过 `ValenceUserData` 同口径持久化。
+- 导入时宽容过滤越界或非数值字段（不中断核心剂量/化验恢复），并与根级 `weight` 合并写入加密数据库 `DbUserProfiles`（schema v3）。
+

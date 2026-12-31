@@ -106,6 +106,7 @@ final Map<VlLocale, ClinicalUiMessages> kClinicalUiMessages = {
     },
     defaultLabGroupLabels: const {
       'E2': 'Estradiol (E2)',
+      'SHBG': 'Sex Hormone-Binding Globulin (SHBG)',
       'T': 'Testosterone (T)',
       'CPA': 'Cyproterone Acetate (CPA)',
       'BICA': 'Bicalutamide (BICA)',
@@ -148,6 +149,7 @@ final Map<VlLocale, ClinicalUiMessages> kClinicalUiMessages = {
     },
     defaultLabGroupLabels: const {
       'E2': '雌二醇 (E2)',
+      'SHBG': '性激素結合球蛋白 (SHBG)',
       'T': '睾酮 (T)',
       'CPA': '醋酸環丙孕酮 (CPA)',
       'BICA': '比卡魯胺 (BICA)',
@@ -190,6 +192,7 @@ final Map<VlLocale, ClinicalUiMessages> kClinicalUiMessages = {
     },
     defaultLabGroupLabels: const {
       'E2': 'エストラジオール (E2)',
+      'SHBG': '性ホルモン結合グロブリン (SHBG)',
       'T': 'テストステロン (T)',
       'CPA': '酢酸シプロテロン (CPA)',
       'BICA': 'ビカルタミド (BICA)',
@@ -232,6 +235,7 @@ final Map<VlLocale, ClinicalUiMessages> kClinicalUiMessages = {
     },
     defaultLabGroupLabels: const {
       'E2': '雌二醇 (E2)',
+      'SHBG': '性激素结合球蛋白 (SHBG)',
       'T': '睾酮 (T)',
       'CPA': '醋酸环丙孕酮 (CPA)',
       'BICA': '比卡鲁胺 (BICA)',

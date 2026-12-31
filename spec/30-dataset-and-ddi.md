@@ -5,7 +5,7 @@
 ## §30.1 数据集资产
 
 - 自 §10.9 起，客户端运行时默认不内置任何药物数据集，所有药物与 DDI 均由用户通过 §30.9 外部药物库（仓库链接 / ZIP / JSON）或手建自定义单药导入。
-- `valence_drug_data_list` 仍作为 `dev_dependencies` 跨包契约测试夹具与首个标准外部药物库示范仓：其 `main` 分支已完成 RC/黑区清理（7 个数据集共 586 种药物与 510 份说明书，见 §10.9），在下一个正式 tag 发布并执行 `scripts/bump.sh` 前，本仓契约测试暂固定在已发 tag `v0.2.0-alpha.6`。
+- `valence_drug_data_list` 仍作为 `dev_dependencies` 跨包契约测试夹具与首个标准外部药物库示范仓：已完成 RC/黑区清理（7 个数据集共 586 种药物与 510 份说明书，见 §10.9），当前契约测试固定在 `v0.3.0-alpha.2`。
 - 每个数据集都是一个 JSON 数组或 `{ "drugs": [...] }`；字段命名 snake_case。
 
 ## §30.2 `DrugRecord` 必填字段
@@ -155,3 +155,18 @@
 校验规则：
 - 严格模式（`strict: true`）：字段存在且非 `null` 时必须为对象，缺任一必填子字段或数值越界直接抛 `FormatException`；非空 `ddi_class` 在跨包契约测试中校验其归属合法性。
 - 用户自定义药（§20.8 宽容恢复）：若 `active_metabolite` 损坏或越界，丢弃该子对象并记一条警告，保留母药主记录。
+
+## §30.12 体成分分布缩放与亲脂性扩展字段（预留接口）
+
+为配合 `UserPhysiology`（身高/BMI、体脂率、LBM/TBW）实现亲水药与亲脂药的差异化 $V_d$ / $CL$ 缩放，在 `DrugRecord` 预留以下完全可选字段（缺省时由引擎按模型类型与药物类别自动推导，且纯体重模式下与历史公式逐位一致）：
+
+| 字段 | 位置 | 类型 | 必填 | 约束与语义 |
+| --- | --- | --- | --- | --- |
+| `vd_scaling_mode` | 顶层 | string | 否 | 枚举：`auto`、`total_weight`、`lean_body_mass`、`total_body_water`、`lipophilic_composite`；`total_weight` 显式退回纯总体重线性缩放 |
+| `log_p` | 顶层或 `parameters` | number | 否 | 辛醇-水分配系数 $\log P$，合法范围 `[-6, 12]`；未声明 `adipose_partition_weight` 时用于平滑推导脂肪组织分配权重 |
+| `adipose_partition_weight` | `parameters` | number | 否 | 脂肪室分配权重 `∈ [0, 1]`（`0.0` 纯瘦体重/体水，`0.25` 等效总体重，`> 0.25` 亲脂脂肪蓄积） |
+
+校验规则：
+- 严格模式（`strict: true`）：若声明了 `vd_scaling_mode` 且值不在允许枚举内，或 `log_p` 非数值/超出 `[-6, 12]`，直接抛 `FormatException`。
+- 化验分组扩展：客户端与引擎校准/预测管线支持将 `group_id: "SHBG"`（默认单位 `nmol/L`）作为 E2 HRT 场景下的实测 SHBG 锚点化验记录录入与校准。
+

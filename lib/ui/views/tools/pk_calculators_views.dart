@@ -638,6 +638,7 @@ class _InjectionLevelToolViewState extends State<InjectionLevelToolView> {
           doseMg: dose,
           intervalDays: intervalDays,
           weightKg: weight,
+          physiology: ctrl.engine.physiology.copyWith(weightKg: weight),
           steadyState: _steadyState,
         );
 
