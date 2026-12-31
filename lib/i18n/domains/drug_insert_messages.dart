@@ -11,6 +11,8 @@ class DrugInsertMessages {
     required this.tierDanger,
     required this.tierMaxDaily,
     required this.tierEstimatedBadge,
+    required this.tiersNotApplicableText,
+    required this.tiersNoVerifiableDataText,
     required this.tierDefaultRoute,
     required this.insertCardTitle,
     required this.openOriginalBtn,
@@ -37,6 +39,8 @@ class DrugInsertMessages {
   final String tierDanger;
   final String tierMaxDaily;
   final String tierEstimatedBadge;
+  final String tiersNotApplicableText;
+  final String tiersNoVerifiableDataText;
   final String tierDefaultRoute;
 
   final String insertCardTitle;
@@ -66,6 +70,8 @@ final Map<VlLocale, DrugInsertMessages> kDrugInsertMessages = {
     tierDanger: '危险警戒',
     tierMaxDaily: '参考日上限',
     tierEstimatedBadge: '估算值',
+    tiersNotApplicableText: '剂量分级不适用于该物质（如吸入/局部用药或代谢物），无分级数据。',
+    tiersNoVerifiableDataText: '暂无可核实的剂量分级数据。',
     tierDefaultRoute: '通用 / 默认途径',
     insertCardTitle: '药品说明书与用药参考',
     openOriginalBtn: '查看官方原文',
@@ -93,6 +99,8 @@ final Map<VlLocale, DrugInsertMessages> kDrugInsertMessages = {
     tierDanger: '危險警戒',
     tierMaxDaily: '參考日上限',
     tierEstimatedBadge: '估算值',
+    tiersNotApplicableText: '劑量分級不適用於該物質（如吸入／局部用藥或代謝物），無分級資料。',
+    tiersNoVerifiableDataText: '暫無可核實的劑量分級資料。',
     tierDefaultRoute: '通用 / 預設途徑',
     insertCardTitle: '藥品說明書與用藥參考',
     openOriginalBtn: '查看官方原文',
@@ -120,6 +128,9 @@ final Map<VlLocale, DrugInsertMessages> kDrugInsertMessages = {
     tierDanger: 'Danger',
     tierMaxDaily: 'Max daily ref',
     tierEstimatedBadge: 'Estimated',
+    tiersNotApplicableText:
+        'Dosage tiers do not apply to this substance (e.g. inhaled/local use or a metabolite); no tier data.',
+    tiersNoVerifiableDataText: 'No verifiable dosage-tier data available.',
     tierDefaultRoute: 'General / Default',
     insertCardTitle: 'Package Insert & Monograph',
     openOriginalBtn: 'Open Official Source',
@@ -147,6 +158,8 @@ final Map<VlLocale, DrugInsertMessages> kDrugInsertMessages = {
     tierDanger: '危険警戒',
     tierMaxDaily: '1日上限目安',
     tierEstimatedBadge: '推定値',
+    tiersNotApplicableText: 'この物質には用量レンジが適用されません（吸入・局所使用や代謝物など）。レンジ情報はありません。',
+    tiersNoVerifiableDataText: '検証可能な用量レンジ情報がありません。',
     tierDefaultRoute: '標準 / 既定経路',
     insertCardTitle: '添付文書・用量リファレンス',
     openOriginalBtn: '公式原文を開く',

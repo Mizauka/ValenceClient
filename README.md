@@ -23,7 +23,7 @@ Everything runs on your own device. No account, no analytics, no server.
 | Platforms | Windows 10/11 · Android · iOS (unsigned builds) · Web (Wasm + JS) |
 | Engine | [`valence_pkpd`](https://github.com/Mizauka/ValencePKPD) — pure Dart, GPL-3.0 |
 | Design system | [`valance_ui`](https://github.com/Mizauka/ValanceUIFlutter) — MIT |
-| Datasets | Empty by default (`§10.9`); optional standard library [`valence_drug_data_list`](https://github.com/Mizauka/ValenceDrugDataList) — 586 curated substances (no RCs), CC BY-SA 4.0 |
+| Datasets | Empty by default (`§10.9`); optional standard library [`valence_drug_data_list`](https://github.com/Mizauka/ValenceDrugDataList) — 588 curated substances (no RCs), CC BY-SA 4.0 |
 | App license | App & engine GPL-3.0 · data CC BY-SA 4.0 · UI package MIT |
 
 ## What it does
@@ -53,9 +53,11 @@ Everything runs on your own device. No account, no analytics, no server.
 
 ### Understand
 
-- 245 drug–drug interaction rules across 33 substance classes (239 active alert
-  rules including critical intra-class warnings, plus 5 `lowRisk` lookup-only
-  reference notes). Every rule carries its `sources` and a `reviewed_at` date;
+- 245 drug–drug interaction rules across 33 substance classes (233 active alert
+  rules including critical intra-class warnings, plus 12 lookup-only reference
+  notes: 6 `lowRisk` rules and 6 further rules whose `sources` are solely
+  `UNVERIFIED`-marked — greyed in the lookup table, never raising active
+  alerts; mixed FDA/literature + `UNVERIFIED` rules still alert). Every rule carries its `sources` and a `reviewed_at` date;
   only classes from enabled journal groups are shown.
 - Dose tiers (light / common / strong / danger), 24-hour cumulative dose load,
   and a high-risk guard on the dose form.
@@ -211,7 +213,7 @@ the encrypted database so the app remains 100% offline-capable afterward.
 
 The companion standard reference library
 [`ValenceDrugDataList`](https://github.com/Mizauka/ValenceDrugDataList) ships
-586 curated substances across 7 datasets (510 package inserts, zero research
+588 curated substances across 7 datasets (510 package inserts, zero research
 chemicals / `black_zone`), strictly validated so every PK record carries positive
 volume of distribution, half-life, absorption rate, and bioavailability:
 
