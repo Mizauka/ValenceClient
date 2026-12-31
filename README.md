@@ -21,10 +21,10 @@ Everything runs on your own device. No account, no analytics, no server.
 |---|---|
 | Version | `3.0.0-alpha.7` |
 | Platforms | Windows 10/11 · Android · iOS (unsigned builds) · Web (Wasm + JS) |
-| Engine | [`valence_pkpd`](https://github.com/Mizauka/ValencePKPD) — pure Dart, MIT |
+| Engine | [`valence_pkpd`](https://github.com/Mizauka/ValencePKPD) — pure Dart, GPL-3.0 |
 | Design system | [`valance_ui`](https://github.com/Mizauka/ValanceUIFlutter) — MIT |
 | Datasets | Empty by default (`§10.9`); optional standard library [`valence_drug_data_list`](https://github.com/Mizauka/ValenceDrugDataList) — 586 curated substances (no RCs), CC BY-SA 4.0 |
-| App license | GPL-3.0 · data CC BY-SA 4.0 · packages MIT |
+| App license | App & engine GPL-3.0 · data CC BY-SA 4.0 · UI package MIT |
 
 ## What it does
 

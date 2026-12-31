@@ -627,6 +627,7 @@ class _ValencePkChartState extends State<ValencePkChart> {
           : null;
       final hasCi =
           band != null &&
+          band.hasUncertaintyBand &&
           List.generate(
             band.ci95High.length,
             (j) => (band.ci95High[j] - band.ci95Low[j]).abs() > 1e-6,

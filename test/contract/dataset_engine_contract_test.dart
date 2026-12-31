@@ -206,7 +206,21 @@ void main() {
         expect(getDosageTiers(byId['hrt_cpa'], 'oral')?.common, 12.5);
         final apapTiers = getDosageTiers(byId['journal_apap'], 'oral');
         expect(apapTiers?.maxDaily, 4000);
-        expect(apapTiers?.danger, greaterThanOrEqualTo(4000));
+        expect(apapTiers?.danger, 6000);
+        expect(getDosageTiers(byId['journal_psilocybin'], 'oral')?.common, 10);
+        expect(
+          getDosageTiers(byId['journal_psilocybin_mushrooms'], 'oral')?.common,
+          1500,
+        );
+        expect(getDosageTiers(byId['journal_clonidine'], 'oral')?.unit, 'µg');
+        expect(getDosageTiers(byId['journal_clonidine'], 'oral')?.common, 200);
+        expect(
+          getDosageTiers(byId['journal_fentanyl'], 'transdermal')?.unit,
+          'µg/h',
+        );
+        expect(byId['hrt_e2']?.isParent, isTrue);
+        expect(byId['hrt_t']?.isParent, isTrue);
+        expect(byId['journal_lithium']?.isParent, isTrue);
         expect(
           evaluateDoseSeverity(
             900,
