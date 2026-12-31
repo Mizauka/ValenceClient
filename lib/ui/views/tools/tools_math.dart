@@ -58,6 +58,8 @@ List<({double hour, double amount})> buildHalfLifeCurve({
 class SteadyStateResult {
   const SteadyStateResult({
     required this.ke,
+    this.ka,
+    this.tMaxSteadyH,
     required this.accumulationR,
     required this.peakTroughRatio,
     required this.peakBodyMg,
@@ -70,6 +72,14 @@ class SteadyStateResult {
   });
 
   final double ke;
+
+  /// Optional first-order absorption rate constant (h⁻¹). `null` indicates the
+  /// instantaneous (IV bolus) absorption approximation.
+  final double? ka;
+
+  /// Steady-state time to peak within a dosing interval (hours). `null` for
+  /// instantaneous IV bolus (peak occurs at `t = 0`).
+  final double? tMaxSteadyH;
   final double accumulationR;
   final double peakTroughRatio;
   final double peakBodyMg;
@@ -81,13 +91,65 @@ class SteadyStateResult {
   final List<({double hour, double amount})> trajectory;
 }
 
+double _batemanSingleDoseAmount({
+  required double fd,
+  required double ka,
+  required double ke,
+  required double elapsedH,
+}) {
+  if (elapsedH < 0) return 0.0;
+  final diff = ka - ke;
+  if (diff.abs() <= 1e-6) {
+    final k = 0.5 * (ka + ke);
+    return fd * k * elapsedH * math.exp(-k * elapsedH);
+  }
+  final val =
+      fd * (ka / diff) * (math.exp(-ke * elapsedH) - math.exp(-ka * elapsedH));
+  return val > 0 ? val : 0.0;
+}
+
+double _batemanSteadyStateAmount({
+  required double fd,
+  required double ka,
+  required double ke,
+  required double intervalH,
+  required double tInInterval,
+}) {
+  final diff = ka - ke;
+  if (diff.abs() <= 1e-6) {
+    final k = 0.5 * (ka + ke);
+    final eTau = math.exp(-k * intervalH);
+    final denom = math.max(1e-12, 1.0 - eTau);
+    final val =
+        fd *
+        k *
+        math.exp(-k * tInInterval) *
+        (tInInterval / denom + (intervalH * eTau) / (denom * denom));
+    return val > 0 ? val : 0.0;
+  }
+  final denomE = math.max(1e-12, 1.0 - math.exp(-ke * intervalH));
+  final denomA = math.max(1e-12, 1.0 - math.exp(-ka * intervalH));
+  final val =
+      fd *
+      (ka / diff) *
+      (math.exp(-ke * tInInterval) / denomE -
+          math.exp(-ka * tInInterval) / denomA);
+  return val > 0 ? val : 0.0;
+}
+
 SteadyStateResult computeSteadyState({
   required double doseMg,
   required double intervalH,
   required double halfLifeH,
   double bioavailability = 1.0,
+  double? absorptionRateKa,
 }) {
-  if (doseMg <= 0 || intervalH <= 0 || halfLifeH <= 0) {
+  if (!doseMg.isFinite ||
+      !intervalH.isFinite ||
+      !halfLifeH.isFinite ||
+      doseMg <= 0 ||
+      intervalH <= 0 ||
+      halfLifeH <= 0) {
     return const SteadyStateResult(
       ke: 0,
       accumulationR: 1,
@@ -102,35 +164,128 @@ SteadyStateResult computeSteadyState({
     );
   }
   final f = bioavailability.clamp(0.01, 1.0);
+  final fd = f * doseMg;
   final ke = math.ln2 / halfLifeH;
-  final decayPerInterval = math.exp(-ke * intervalH);
-  final r = 1.0 / math.max(1e-6, 1.0 - decayPerInterval);
-  final peak = f * doseMg * r;
-  final trough = peak * decayPerInterval;
-  final avg = (f * doseMg) / (ke * intervalH);
-  final ratio = decayPerInterval > 1e-9 ? (1.0 / decayPerInterval) : 999.0;
-  final t90 = 3.321928 * halfLifeH;
-  final t97 = 5.0 * halfLifeH;
+  final ka =
+      (absorptionRateKa != null &&
+          absorptionRateKa.isFinite &&
+          absorptionRateKa > 0)
+      ? absorptionRateKa
+      : null;
+
+  final avg = fd / (ke * intervalH);
+
+  if (ka == null) {
+    final decayPerInterval = math.exp(-ke * intervalH);
+    final r = 1.0 / math.max(1e-6, 1.0 - decayPerInterval);
+    final peak = fd * r;
+    final trough = peak * decayPerInterval;
+    final ratio = decayPerInterval > 1e-9 ? (1.0 / decayPerInterval) : 999.0;
+    final t90 = 3.321928 * halfLifeH;
+    final t97 = 5.0 * halfLifeH;
+    final loading = doseMg * r;
+
+    final totalHours = math.max(halfLifeH * 5.5, intervalH * 6.0);
+    final doseCount = math.min(48, (totalHours / intervalH).ceil() + 1);
+    final pts = <({double hour, double amount})>[];
+    const samples = 120;
+    for (var i = 0; i < samples; i++) {
+      final t = (i / (samples - 1)) * totalHours;
+      var amt = 0.0;
+      for (var n = 0; n < doseCount; n++) {
+        final td = n * intervalH;
+        if (td > t) break;
+        amt += fd * math.exp(-ke * (t - td));
+      }
+      pts.add((hour: t, amount: amt));
+    }
+
+    return SteadyStateResult(
+      ke: ke,
+      accumulationR: r,
+      peakTroughRatio: ratio,
+      peakBodyMg: peak,
+      troughBodyMg: trough,
+      avgBodyMg: avg,
+      timeTo90H: t90,
+      timeTo97H: t97,
+      loadingDoseRefMg: loading,
+      trajectory: pts,
+    );
+  }
+
+  // First-order extravascular (Bateman) steady-state analytical solution.
+  final diff = ka - ke;
+  final double tMaxSteady;
+  final double tMaxSingle;
+  if (diff.abs() <= 1e-6) {
+    final k = 0.5 * (ka + ke);
+    final eTau = math.exp(-k * intervalH);
+    tMaxSteady = ((1.0 / k) - (intervalH * eTau) / math.max(1e-12, 1.0 - eTau))
+        .clamp(0.0, intervalH);
+    tMaxSingle = 1.0 / k;
+  } else {
+    final numFactor = ka * math.max(1e-12, 1.0 - math.exp(-ke * intervalH));
+    final denFactor = ke * math.max(1e-12, 1.0 - math.exp(-ka * intervalH));
+    tMaxSteady = (math.log(numFactor / denFactor) / diff).clamp(0.0, intervalH);
+    tMaxSingle = math.log(ka / ke) / diff;
+  }
+
+  final peak = _batemanSteadyStateAmount(
+    fd: fd,
+    ka: ka,
+    ke: ke,
+    intervalH: intervalH,
+    tInInterval: tMaxSteady,
+  );
+  final trough = _batemanSteadyStateAmount(
+    fd: fd,
+    ka: ka,
+    ke: ke,
+    intervalH: intervalH,
+    tInInterval: 0.0,
+  );
+  final singlePeak = _batemanSingleDoseAmount(
+    fd: fd,
+    ka: ka,
+    ke: ke,
+    elapsedH: tMaxSingle,
+  );
+  final r = singlePeak > 1e-12
+      ? (peak / singlePeak)
+      : (1.0 / math.max(1e-6, 1.0 - math.exp(-ke * intervalH)));
+  final ratio = trough > 1e-9 ? (peak / trough).clamp(1.0, 999.0) : 999.0;
+
+  // Flip-flop safe: steady-state attainment is governed by the slower phase.
+  final dominantHalfLifeH = math.ln2 / math.min(ke, ka);
+  final t90 = 3.321928 * dominantHalfLifeH;
+  final t97 = 5.0 * dominantHalfLifeH;
   final loading = doseMg * r;
 
-  // Multi-dose sawtooth trajectory up to max(6 * t1/2, 6 * tau)
-  final totalHours = math.max(halfLifeH * 5.5, intervalH * 6.0);
-  final doseCount = math.min(48, (totalHours / intervalH).ceil() + 1);
+  final totalHours = math.max(dominantHalfLifeH * 5.5, intervalH * 6.0);
+  final doseCount = math.min(64, (totalHours / intervalH).ceil() + 1);
   final pts = <({double hour, double amount})>[];
-  const samples = 120;
+  const samples = 180;
   for (var i = 0; i < samples; i++) {
     final t = (i / (samples - 1)) * totalHours;
     var amt = 0.0;
     for (var n = 0; n < doseCount; n++) {
       final td = n * intervalH;
       if (td > t) break;
-      amt += f * doseMg * math.exp(-ke * (t - td));
+      amt += _batemanSingleDoseAmount(
+        fd: fd,
+        ka: ka,
+        ke: ke,
+        elapsedH: t - td,
+      );
     }
     pts.add((hour: t, amount: amt));
   }
 
   return SteadyStateResult(
     ke: ke,
+    ka: ka,
+    tMaxSteadyH: tMaxSteady,
     accumulationR: r,
     peakTroughRatio: ratio,
     peakBodyMg: peak,

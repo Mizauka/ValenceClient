@@ -220,11 +220,108 @@ class InBodySnapshotReport {
   bool get isEmpty => pkItems.isEmpty && pdItems.isEmpty;
 }
 
+/// Scans a simulated concentration curve forward from [nowH] to find the final
+/// crossing below [threshold] (linearly interpolated between grid points).
+///
+/// Accurately captures zero-order (alcohol / Widmark), depot/patch absorption
+/// rise-then-decay, and two-compartment kinetics. If the simulated horizon ends
+/// while concentration is still above [threshold], extrapolates the remaining
+/// tail using empirical terminal log-decay or [fallbackHalfLifeH].
+double? estimateClearanceEtaFromCurve({
+  required List<double> timeH,
+  required List<double> concentrations,
+  required double nowH,
+  required double threshold,
+  double? fallbackHalfLifeH,
+}) {
+  final n = math.min(timeH.length, concentrations.length);
+  if (n < 2 || !threshold.isFinite || threshold <= 0) return null;
+
+  final cNow = interpolateConcentration(timeH, concentrations, nowH);
+  if (cNow == null || !cNow.isFinite) return null;
+
+  // Locate first sample strictly after nowH.
+  var firstAfter = n;
+  var lo = 0;
+  var hi = n;
+  while (lo < hi) {
+    final mid = (lo + hi) >> 1;
+    if (timeH[mid] <= nowH) {
+      lo = mid + 1;
+    } else {
+      hi = mid;
+    }
+  }
+  firstAfter = lo;
+
+  var prevT = nowH;
+  var prevC = cNow;
+  var stillAboveAtEnd = prevC > threshold;
+  double? lastCrossTimeH;
+
+  for (var i = firstAfter; i < n; i++) {
+    final currT = timeH[i];
+    final currC = concentrations[i];
+    if (!currT.isFinite || !currC.isFinite) continue;
+
+    if (prevC > threshold && currC <= threshold) {
+      final denom = prevC - currC;
+      final frac = denom > 1e-12 ? ((prevC - threshold) / denom) : 1.0;
+      lastCrossTimeH = prevT + frac.clamp(0.0, 1.0) * (currT - prevT);
+      stillAboveAtEnd = false;
+    } else if (currC > threshold) {
+      stillAboveAtEnd = true;
+    }
+    prevT = currT;
+    prevC = currC;
+  }
+
+  if (!stillAboveAtEnd && lastCrossTimeH != null) {
+    return math.max(0.0, lastCrossTimeH - nowH);
+  }
+
+  if (stillAboveAtEnd && prevC > threshold) {
+    // Horizon ended while still above threshold: extrapolate tail using
+    // empirical terminal slope when clearly decaying, else fallbackHalfLifeH.
+    double? keTerminal;
+    if (n >= 2) {
+      final t2 = timeH[n - 1];
+      final t1 = timeH[n - 2];
+      final c2 = concentrations[n - 1];
+      final c1 = concentrations[n - 2];
+      final dt = t2 - t1;
+      if (dt > 1e-6 && c1 > c2 && c2 > 0) {
+        final kEmp = math.log(c1 / c2) / dt;
+        if (kEmp.isFinite && kEmp > 1e-6) {
+          keTerminal = kEmp;
+        }
+      }
+    }
+    if (keTerminal == null &&
+        fallbackHalfLifeH != null &&
+        fallbackHalfLifeH.isFinite &&
+        fallbackHalfLifeH > 0) {
+      keTerminal = math.ln2 / fallbackHalfLifeH;
+    }
+    if (keTerminal != null && keTerminal > 0) {
+      final extraH = math.log(prevC / threshold) / keTerminal;
+      return math.max(0.0, (prevT - nowH) + extraH);
+    }
+  }
+
+  return null;
+}
+
 InBodySnapshotReport computeInBodySnapshot({
   required ValenceAppController ctrl,
   required double nowH,
   required VlLocale loc,
 }) {
+  final rawByGroup = <String, SimulationOutput>{
+    for (final r in ctrl.engine.rawResults) r.groupId: r,
+  };
+  final bands = ctrl.engine.calibrationBands;
+
   final pkItems = <InBodyPkItem>[];
   for (final s in ctrl.engine.summaries) {
     final val = s.calibratedCurrent ?? s.current;
@@ -244,10 +341,26 @@ InBodySnapshotReport computeInBodySnapshot({
       locale: loc,
     );
     final hl = extractDrugHalfLifeH(matched);
+    final threshold = math.max(1e-4, peak * 0.02);
     double? etaH;
-    if (hl != null && hl > 0 && peak > 1e-6 && val > peak * 0.02) {
+    final sim = rawByGroup[s.groupId];
+    if (sim != null && sim.timeH.length >= 2) {
+      final band = bands[sim.drugName];
+      final series =
+          (band != null && band.calibrated.length == sim.timeH.length)
+          ? band.calibrated
+          : sim.concentrations;
+      etaH = estimateClearanceEtaFromCurve(
+        timeH: sim.timeH,
+        concentrations: series,
+        nowH: nowH,
+        threshold: threshold,
+        fallbackHalfLifeH: hl,
+      );
+    }
+    if (etaH == null && hl != null && hl > 0 && val > threshold) {
       final ke = math.ln2 / hl;
-      etaH = math.log(val / (peak * 0.02)) / ke;
+      etaH = math.log(val / threshold) / ke;
     }
     pkItems.add(
       InBodyPkItem(
