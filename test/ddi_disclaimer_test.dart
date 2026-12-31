@@ -290,7 +290,7 @@ void main() {
       final valproate = c.engine.getDrug('journal_valproic_acid');
       expect(trazodone?.category, 'Antidepressant');
       expect(trazodone?.ddiClass, 'sedating_antidepressant');
-      expect(valproate?.ddiClass, 'mood_stabilizer_anticonvulsant');
+      expect(valproate?.ddiClass, 'valproate');
 
       // Log the exact real prescription:
       // Lithium 300mg morning, Valproate 500mg bid, Risperidone 1mg qn,

@@ -428,7 +428,7 @@ class _DoseFormViewState extends State<DoseFormView> {
                 ? msg.drugInsert.tiersNoVerifiableDataText
                 : msg.drugInsert.tiersNotApplicableText,
             style: TextStyle(
-              color: t.textMuted,
+              color: context.vl.textMuted,
               fontSize: context.vlScale.fontXs,
               height: 1.5,
             ),
