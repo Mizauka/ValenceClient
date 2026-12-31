@@ -7,17 +7,25 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../engine/index.dart';
 import '../services/app_log.dart';
+import '../services/database/database_connection.dart'
+    show isRunningInFlutterTest;
 import '../services/database/valence_database.dart';
 import '../services/drug_library_loader.dart';
 import 'engine_persistence.dart';
 import 'legacy_prefs_migration.dart';
 import 'package_insert_repository.dart';
+import 'pkpd_recompute_pipeline.dart';
+import 'pkpd_recompute_worker.dart';
 import 'zh_search_normalizer.dart';
+
+export 'pkpd_recompute_pipeline.dart' show EffectSummary, SubstanceSummary;
 
 part 'engine_store_models.dart';
 part 'engine_store_mutations.dart';
 
 class EngineStore extends _EngineStoreBase with _EngineStoreMutationsMixin {
+  EngineStore({super.enableBackgroundWorker});
+
   static const String userStorageKey = EnginePersistence.userStorageKey;
   static const String customDrugsStorageKey =
       EnginePersistence.customDrugsStorageKey;
@@ -32,6 +40,21 @@ class EngineStore extends _EngineStoreBase with _EngineStoreMutationsMixin {
 }
 
 abstract class _EngineStoreBase extends ChangeNotifier {
+  _EngineStoreBase({bool? enableBackgroundWorker})
+    : _enableBackgroundWorker =
+          enableBackgroundWorker ??
+          (!kIsWeb && !kDebugMode && !isRunningInFlutterTest);
+
+  final bool _enableBackgroundWorker;
+  PkpdRecomputeWorker? _worker;
+  int _recomputeGeneration = 0;
+  int _appliedGeneration = 0;
+  bool _disposed = false;
+  bool _backgroundRecomputeInFlight = false;
+  Future<void>? _inFlightRecomputeFuture;
+  final Set<String> _inFlightDirtyGroups = {};
+  bool _inFlightFullRecompute = false;
+
   final ValenceEngine _engine = ValenceEngine();
   final Expando<String> _searchIndexCache = Expando<String>();
 
@@ -123,7 +146,12 @@ abstract class _EngineStoreBase extends ChangeNotifier {
   bool get hasDdiLoadError => _ddiLoadError != null;
   int get revision => _revision;
   int get lastRecomputedGroupCount => _lastRecomputedGroupCount;
-  bool get hasPendingRecompute => _recomputeTimer?.isActive ?? false;
+  bool get hasPendingRecompute =>
+      (_recomputeTimer?.isActive ?? false) || _backgroundRecomputeInFlight;
+  bool get usesBackgroundWorker => _enableBackgroundWorker;
+  bool get isRecomputingInBackground => _backgroundRecomputeInFlight;
+  int get recomputeGeneration => _recomputeGeneration;
+  int get appliedRecomputeGeneration => _appliedGeneration;
 
   double get weight => _engine.getWeight();
   List<DrugRecord> get allDrugs => _allDrugs;
@@ -204,6 +232,13 @@ abstract class _EngineStoreBase extends ChangeNotifier {
   void resetForLock() {
     _recomputeTimer?.cancel();
     _recomputeTimer = null;
+    _pendingFullRecompute = false;
+    _pendingDirtyGroups.clear();
+    _recomputeGeneration += 1;
+    _backgroundRecomputeInFlight = false;
+    _inFlightRecomputeFuture = null;
+    _inFlightDirtyGroups.clear();
+    _inFlightFullRecompute = false;
     _engine.clearDoses();
     _engine.clearLabResults();
     for (final d in _engine.getAllDrugs().toList()) {
@@ -559,8 +594,12 @@ abstract class _EngineStoreBase extends ChangeNotifier {
       }
 
       _ready = true;
-      _recompute();
-      notifyListeners();
+      if (_enableBackgroundWorker) {
+        await recomputeAsync();
+      } else {
+        _recompute();
+        notifyListeners();
+      }
     } on Object catch (e) {
       _error = e.toString();
       notifyListeners();
@@ -655,8 +694,16 @@ abstract class _EngineStoreBase extends ChangeNotifier {
 
   @override
   void dispose() {
+    _disposed = true;
+    _recomputeGeneration += 1;
     _recomputeTimer?.cancel();
     _recomputeTimer = null;
+    _backgroundRecomputeInFlight = false;
+    _inFlightRecomputeFuture = null;
+    _inFlightDirtyGroups.clear();
+    _inFlightFullRecompute = false;
+    _worker?.dispose();
+    _worker = null;
     _plansRevision.dispose();
     if (_ownsDb && _db != null) {
       unawaited(_db!.close());
@@ -665,200 +712,163 @@ abstract class _EngineStoreBase extends ChangeNotifier {
     super.dispose();
   }
 
+  /// Waits for any in-flight background worker recomputation to settle.
+  Future<void> waitForPendingRecompute() async {
+    while (true) {
+      final f = _inFlightRecomputeFuture;
+      if (f == null) return;
+      await f;
+      if (identical(_inFlightRecomputeFuture, f)) return;
+    }
+  }
+
+  /// Runs a recomputation pass (offloaded to the persistent worker isolate on
+  /// native release builds when enabled) and resolves once results are applied.
+  Future<void> recomputeAsync({Set<String>? dirtyGroups}) async {
+    _recompute(dirtyGroups: dirtyGroups);
+    if (_inFlightRecomputeFuture != null) {
+      await waitForPendingRecompute();
+    } else if (!_disposed) {
+      notifyListeners();
+    }
+  }
+
+  void _refreshImmediateMetadata() {
+    _revision += 1;
+    _allDrugs = _engine.getAllDrugs();
+    _doses = _buildDisplayDoses();
+    _labResults = _engine.getLabResults();
+    _calibModel = _engine.getCalibrationModel();
+  }
+
+  PkpdRecomputeRequest _buildRecomputeRequest({
+    required int generation,
+    required List<DoseRecord> doses,
+    Set<String>? dirtyGroups,
+  }) => PkpdRecomputeRequest(
+    generation: generation,
+    doses: doses,
+    drugsById: extractActiveDrugsForRecompute(doses, _engine.drugsById),
+    labResults: _labResults,
+    calibrationModel: _calibModel,
+    weightKg: _engine.getWeight(),
+    ddiConfig: _ddiConfig,
+    nowH: DateTime.now().millisecondsSinceEpoch / 3600000.0,
+    dirtyGroups: dirtyGroups,
+    previousRawResults: _rawResults,
+    previousCalibrationBands: _calibrationBands,
+  );
+
+  void _applyRecomputeResponse(PkpdRecomputeResponse resp) {
+    _appliedGeneration = resp.generation;
+    _lastRecomputedGroupCount = resp.lastRecomputedGroupCount;
+    _rawResults = resp.rawResults;
+    _calibrationBands = resp.calibrationBands;
+    _summaries = resp.summaries;
+    _effectSeries = resp.effectSeries;
+    _chartEffectSeries = resp.chartEffectSeries;
+    _effectSummaries = resp.effectSummaries;
+    _toleranceStates = resp.toleranceStates;
+    _activeDdiWarnings = resp.activeDdiWarnings;
+  }
+
   void _recompute({Set<String>? dirtyGroups}) {
     _recomputeTimer?.cancel();
     _recomputeTimer = null;
     _pendingFullRecompute = false;
     _pendingDirtyGroups.clear();
 
-    _revision += 1;
-    _allDrugs = _engine.getAllDrugs();
-    _doses = _buildDisplayDoses();
-    _labResults = _engine.getLabResults();
-    _calibModel = _engine.getCalibrationModel();
+    _recomputeGeneration += 1;
+    final generation = _recomputeGeneration;
+    _refreshImmediateMetadata();
+    final allDoses = _engine.getAllDoses();
 
-    final useSelective =
-        dirtyGroups != null &&
-        dirtyGroups.isNotEmpty &&
-        _rawResults.isNotEmpty;
-
-    final List<SimulationOutput> simList;
-    final Map<String, CalibrationBand> bands;
-
-    if (useSelective) {
-      final updated = _engine.runSimulation(onlyGroupIds: dirtyGroups);
-      _lastRecomputedGroupCount = dirtyGroups.length;
-      final merged = <String, SimulationOutput>{
-        for (final existing in _rawResults)
-          if (!dirtyGroups.contains(existing.groupId))
-            existing.groupId: existing,
-        for (final next in updated) next.groupId: next,
-      };
-      final sortedIds = merged.keys.toList()..sort();
-      simList = [for (final id in sortedIds) merged[id]!];
-
-      bands = <String, CalibrationBand>{};
-      for (final s in simList) {
-        if (s.drugName.isEmpty || s.timeH.isEmpty) continue;
-        if (dirtyGroups.contains(s.groupId)) {
-          final b = _engine.getCalibrationBand(s);
-          if (b != null) bands[s.drugName] = b;
-        } else {
-          final cached = _calibrationBands[s.drugName];
-          if (cached != null) bands[s.drugName] = cached;
-        }
-      }
-    } else {
-      simList = _engine.runSimulation();
-      _lastRecomputedGroupCount = simList.length;
-      bands = <String, CalibrationBand>{};
-      for (final s in simList) {
-        if (s.drugName.isEmpty || s.timeH.isEmpty) continue;
-        final b = _engine.getCalibrationBand(s);
-        if (b != null) bands[s.drugName] = b;
+    // Coalesce dirty groups with any superseded in-flight background request
+    // so rapid multi-drug edits never drop an earlier group's invalidation.
+    Set<String>? effectiveDirtyGroups = dirtyGroups;
+    if (_backgroundRecomputeInFlight) {
+      if (_inFlightFullRecompute ||
+          dirtyGroups == null ||
+          dirtyGroups.isEmpty) {
+        effectiveDirtyGroups = null;
+      } else {
+        effectiveDirtyGroups = {..._inFlightDirtyGroups, ...dirtyGroups};
       }
     }
 
-    _rawResults = simList;
-    _calibrationBands = bands;
+    if (!_enableBackgroundWorker || allDoses.isEmpty) {
+      _backgroundRecomputeInFlight = false;
+      _inFlightRecomputeFuture = null;
+      _inFlightDirtyGroups.clear();
+      _inFlightFullRecompute = false;
+      final req = _buildRecomputeRequest(
+        generation: generation,
+        doses: allDoses,
+        dirtyGroups: effectiveDirtyGroups,
+      );
+      _applyRecomputeResponse(runPkpdRecomputePipeline(req));
+      return;
+    }
 
-    final nowH = DateTime.now().millisecondsSinceEpoch / 3600000.0;
-    _summaries = simList.map((r) {
-      var peak = 0.0;
-      var peakIdx = 0;
-      for (var i = 0; i < r.concentrations.length; i++) {
-        final v = r.concentrations[i];
-        if (v > peak) {
-          peak = v;
-          peakIdx = i;
+    _backgroundRecomputeInFlight = true;
+    if (effectiveDirtyGroups == null || effectiveDirtyGroups.isEmpty) {
+      _inFlightFullRecompute = true;
+      _inFlightDirtyGroups.clear();
+    } else {
+      _inFlightFullRecompute = false;
+      _inFlightDirtyGroups
+        ..clear()
+        ..addAll(effectiveDirtyGroups);
+    }
+
+    final req = _buildRecomputeRequest(
+      generation: generation,
+      doses: allDoses,
+      dirtyGroups: effectiveDirtyGroups,
+    );
+    _dispatchBackgroundRecompute(req);
+  }
+
+  void _dispatchBackgroundRecompute(PkpdRecomputeRequest req) {
+    final worker = _worker ??= PkpdRecomputeWorker();
+    late final Future<void> runFuture;
+    runFuture = () async {
+      try {
+        final resp = await worker.compute(req);
+        if (_disposed || !_ready || resp.generation != _recomputeGeneration) {
+          return;
         }
-      }
-      final peakTimeH = peakIdx < r.timeH.length ? r.timeH[peakIdx] : nowH;
-      final current =
-          interpolateConcentration(r.timeH, r.concentrations, nowH) ?? 0.0;
-      final band = bands[r.drugName];
-      double? calibratedPeak;
-      double? calibratedCurrent;
-      if (band != null && band.calibrated.length == r.timeH.length) {
-        var cPeak = 0.0;
-        for (final v in band.calibrated) {
-          if (v > cPeak) cPeak = v;
+        _backgroundRecomputeInFlight = false;
+        _inFlightDirtyGroups.clear();
+        _inFlightFullRecompute = false;
+        if (identical(_inFlightRecomputeFuture, runFuture)) {
+          _inFlightRecomputeFuture = null;
         }
-        calibratedPeak = cPeak;
-        calibratedCurrent = interpolateConcentration(
-          r.timeH,
-          band.calibrated,
-          nowH,
+        _revision += 1;
+        _applyRecomputeResponse(resp);
+        notifyListeners();
+      } on PkpdWorkerCancelledException {
+        return;
+      } on Object catch (e) {
+        if (_disposed || !_ready || req.generation != _recomputeGeneration) {
+          return;
+        }
+        appLog(
+          'EngineStore background recompute failed, falling back to sync: $e',
         );
-      }
-
-      return SubstanceSummary(
-        name: r.drugName,
-        zhName: r.zhName,
-        groupId: r.groupId,
-        unit: r.displayUnit.isNotEmpty ? r.displayUnit : 'mg/L',
-        peak: peak,
-        peakTimeH: peakTimeH,
-        current: current,
-        hasCalibration: band != null,
-        calibratedCurrent: calibratedCurrent,
-        calibratedPeak: calibratedPeak,
-      );
-    }).toList();
-
-    final rawEffList = simulateEffectSeries(
-      _engine.getAllDoses(),
-      (id) => _engine.getDrug(id),
-      pkResults: simList,
-      weightKg: _engine.getWeight(),
-    );
-    _toleranceStates = computeToleranceStates(
-      doses: _engine.getAllDoses(),
-      resolveDrug: _engine.getDrug,
-      referenceTimeH: nowH,
-      pkResults: simList,
-      effectSeries: rawEffList,
-      weightKg: _engine.getWeight(),
-    );
-    final effList = applyToleranceToEffectSeries(rawEffList, _toleranceStates);
-    final tolById = <String, SubstanceToleranceState>{
-      for (final ts in _toleranceStates) ts.drugId: ts,
-    };
-    _effectSeries = effList;
-    _chartEffectSeries = buildTargetEffectChartSeries(
-      effList,
-      toleranceStates: _toleranceStates,
-    );
-    _effectSummaries = effList.map((s) {
-      final first = s.doses.isNotEmpty ? s.doses.first : null;
-      final latest = s.doses.isNotEmpty ? s.doses.last : null;
-      EffectDoseEvent? recentDose;
-      for (final d in s.doses) {
-        if (d.timeH <= nowH) recentDose = d;
-      }
-      final currentR = tolById[s.drugId]?.interpolateReceptorR(nowH) ?? 1.0;
-      final rawCurrentIntensity = s.interpolateIntensity(
-        nowH,
-        applyTolerance: false,
-      );
-      final currentIntensity = s.interpolateIntensity(
-        nowH,
-        applyTolerance: true,
-      );
-      var peakIntensity = 0.0;
-      var rawPeakIntensity = 0.0;
-      var peakTimeH = first?.timeH ?? nowH;
-      final rawArr = s.rawIntensity.isNotEmpty ? s.rawIntensity : s.intensity;
-      for (var i = 0; i < s.intensity.length; i++) {
-        if (s.intensity[i] > peakIntensity) {
-          peakIntensity = s.intensity[i];
-          peakTimeH = s.timeH[i];
+        _backgroundRecomputeInFlight = false;
+        _inFlightDirtyGroups.clear();
+        _inFlightFullRecompute = false;
+        if (identical(_inFlightRecomputeFuture, runFuture)) {
+          _inFlightRecomputeFuture = null;
         }
-        if (i < rawArr.length && rawArr[i] > rawPeakIntensity) {
-          rawPeakIntensity = rawArr[i];
-        }
+        _revision += 1;
+        _applyRecomputeResponse(runPkpdRecomputePipeline(req));
+        notifyListeners();
       }
-      final overTimeH = s.effectiveOverTimeH();
-      final phase = s.phaseAt(nowH, applyTolerance: true);
-      final curSecOcc = s.secondaryOccupancy.isNotEmpty
-          ? s.interpolateSecondaryOccupancy(nowH)
-          : null;
-      final curOnset = s.clinicalOnset.isNotEmpty
-          ? s.interpolateClinicalOnset(nowH)
-          : null;
-
-      return EffectSummary(
-        drugId: s.drugId,
-        name: s.name,
-        zhName: s.zhName,
-        hasExactDuration: s.hasExactDuration,
-        doseCount: s.doses.length,
-        currentIntensity: currentIntensity,
-        peakIntensity: peakIntensity,
-        peakTimeH: peakTimeH,
-        overTimeH: overTimeH,
-        phase: phase,
-        latestRoute: recentDose?.route ?? latest?.route ?? 'oral',
-        currentReceptorR: currentR,
-        rawCurrentIntensity: rawCurrentIntensity,
-        rawPeakIntensity: rawPeakIntensity,
-        pdMode: s.pdMode,
-        targetGroup: s.targetGroup,
-        therapeuticLow: s.therapeuticLow,
-        therapeuticHigh: s.therapeuticHigh,
-        cautionLevel: s.cautionLevel,
-        currentSecondaryOccupancy: curSecOcc,
-        currentClinicalOnset: curOnset,
-      );
-    }).toList();
-
-    _activeDdiWarnings = evaluateActiveInteractions(
-      _engine.getAllDoses(),
-      _engine.getDrug,
-      config: _ddiConfig,
-      nowH: nowH,
-      weightKg: _engine.getWeight(),
-    );
+    }();
+    _inFlightRecomputeFuture = runFuture;
+    unawaited(runFuture);
   }
 
   void refreshActiveDdiWarnings({double? nowH, bool notify = true}) {

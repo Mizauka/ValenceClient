@@ -69,8 +69,8 @@
   - `convertConcentration` 在 `molecularWeight <= 0` 时不再静默回退到雌二醇分子量 `272.38`，改为显式提示/拒绝摩尔换算。
   - 24h 累计负荷与 DDI 剂量加权跨途径汇总时，按途径生物利用度或等效口服系数折算后再对比分级。
 
-- [ ] **13. 原生端 PK/PD 重算管线迁移至常驻 Worker Isolate**（`lib/state/engine_store.dart`）
-  - 将 `simulatePk` + `simulateEffectSeries` + `computeToleranceStates` + `evaluateActiveInteractions` 整体卸载至后台常驻 Isolate（带单调版本号防乱序，条件导入区分原生 IO 与 Web/调试/测试同步回退），消除长历史记录下编辑触发的 UI 主线程卡顿。
+- [x] **13. 原生端 PK/PD 重算管线迁移至常驻 Worker Isolate**（`lib/state/engine_store.dart`、`lib/state/pkpd_recompute_pipeline.dart`、`lib/state/pkpd_recompute_worker*.dart`）
+  - 将 `simulatePk` + `simulateEffectSeries` + `computeToleranceStates` + `evaluateActiveInteractions` 整体卸载至后台常驻 Isolate（带单调版本号防乱序、在途脏组自动合并，条件导出区分原生 IO 与 Web/调试/测试同步回退），消除长历史记录下编辑触发的 UI 主线程卡顿。
 
 ---
 
