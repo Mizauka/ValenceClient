@@ -13,6 +13,6 @@
 | 7 | 客户端默认空库与药物库系统升级 | 安装后默认无内置药物，自定义药物集升级为药物库管理：支持填写仓库链接（GitHub/清单/ZIP URL）或本地选择 ZIP/JSON 导入、启停、更新与删除，加密落库；自动测试全绿，待真机/实测联调验收（见 §10.9、§30.9） | 6 | 待验证 |
 | 8 | 补齐空库导入备份的药物库恢复与遗留解析 | `spec/20` 新增 `drugLibraries` 外部切片与空库 `ester`-only 剂量暂存契约；修复默认空库导入旧备份及 `LegacyPrefsMigration` 过早丢失未解析剂量问题；安装新库后自动重解析待定剂量并提供一键恢复引导（见 §10.9、§20.10） | 7 | 计划中 |
 | 9 | 同步 §10.9 外部包 tag、契约测试与双语文档 | 对齐 `README.md` / `README.zh-CN.md` / `pubspec.yaml` 仓库地址 / `spec/INDEX.md` / `spec/30` 与默认空库及 586 药标准库现状；待 `ValenceDrugDataList` 打新 tag 后走 `scripts/bump.sh` 并同步契约测试（见 §10.9、§30.1、§30.9） | 6, 7 | 计划中 |
-| 10 | 修复 Android Release 签名配置与 versionName 硬编码 | `android/app/build.gradle.kts` 改用 `flutter.versionName`、清理模板 TODO、支持 CI/本地 Keystore 环境变量固定签名（无配置时回退 debug 签名供 PR 验证）并同步 `.github/workflows/build.yml` | — | 计划中 |
+| 10 | 修复 Android Release 签名配置与 versionName 硬编码 | `android/app/build.gradle.kts` 改用 `flutter.versionName`、清理模板 TODO、支持 CI/本地 Keystore 环境变量固定签名（无配置时回退 debug 签名供 PR 验证）并同步 `.github/workflows/build.yml` | — | 待验证 |
 | 11 | 补齐分层依赖与平台桥接架构守卫测试 | 新增 `test/architecture/layer_imports_hygiene_test.dart`，固化 `.agents/rules/architecture.md` 单向分层 import 规则与禁止 `ui/`/`features/` 直接使用 `dart:io`、`Platform.isX` 或 `MethodChannel` | — | 计划中 |
 | 12 | 补齐 spec/30 药理扩展字段契约 | 在 `spec/30-dataset-and-ddi.md` 登记 `ddi_washout_h`（§30.10）与 `active_metabolite`（§30.11）字段与严格解析规则，作为 `#3`、`#4` 前置契约 | — | 计划中 |
