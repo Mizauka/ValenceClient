@@ -600,7 +600,7 @@ void main() {
         readDrugDataTextSync(ValenceDrugAssets.hrtDrugs),
       ) as List<dynamic>;
       final e2 = normalizeDrugRecord(Map<String, dynamic>.from(hrtRaw.first as Map));
-      expect(e2.ddiClass, 'hrt_endocrine');
+      expect(e2.ddiClass, 'estrogen');
 
       final map = {dxm.drugId: dxm, mdma.drugId: mdma};
       final warnings = evaluateActiveInteractions(
