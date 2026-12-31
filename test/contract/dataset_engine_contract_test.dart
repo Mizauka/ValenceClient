@@ -85,7 +85,8 @@ void main() {
           }
         }
 
-        // Standard RC-free catalog (§10.9): 586 curated drugs across 7 datasets
+        // Standard RC-free catalog (§10.9) across 7 datasets; exact count
+        // is pinned against the manifest in readme_numbers_contract_test.
         expect(totalParsed, greaterThanOrEqualTo(550));
 
         // Simulate one representative dose for every ModelType in the catalog

@@ -600,6 +600,9 @@ final TvpMessages kTvpJa = TvpMessages(
     journalBadge: '体感薬効曲線あり',
     allometricBadge: '体重アロメトリースケーリング',
     estimatedBadge: '分類推定パラメータ',
+    estimatedParamSuffix: '（推定）',
+    estimatedParamsNotice: (params) => 'パラメータ信頼度：$params は分類推定値で、その他は出典に基づきます。曲線の精度は推定パラメータに制限されます。',
+    estimatedAllNotice: 'パラメータ信頼度：この記録の PK パラメータ全体が分類推定値です。曲線の精度には限界があります。',
     betaTargetUnreachableBadge: '二コンパートメントモデルを降格',
     betaTargetUnreachableNotice:
         '診断：この薬物の二コンパートメントパラメータでは標示された終末半減期に到達できないため（k21 ≤ β）、曲線はその半減期で一コンパートメントに降格されています。真の二コンパートメント分布として読まないでください。',

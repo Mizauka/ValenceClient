@@ -164,6 +164,21 @@ class DrugDosageTiersCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 8),
                   ],
+                  // Scope first: daily-total tiers must not be read as
+                  // per-dose amounts (engine DosageTiers.scope).
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Text(
+                      rows[i].tiers.scope == 'daily'
+                          ? msg.tierScopeDaily
+                          : msg.tierScopeSingle,
+                      style: TextStyle(
+                        color: t.textMuted,
+                        fontSize: scale.fontXs,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
                   Wrap(
                     spacing: 8,
                     runSpacing: 8,
@@ -196,6 +211,21 @@ class DrugDosageTiersCard extends StatelessWidget {
                             rows[i].tiers.unit,
                           ),
                           dotColor: t.secondary.base,
+                        ),
+                      if (rows[i].tiers.maxSingle != null)
+                        _TierChip(
+                          label: msg.tierMaxSingle,
+                          value: _fmt(
+                            rows[i].tiers.maxSingle!,
+                            rows[i].tiers.unit,
+                          ),
+                          dotColor: t.secondary.base,
+                        ),
+                      if (rows[i].tiers.dangerSingle != null)
+                        _TierChip(
+                          label: msg.tierDangerSingle,
+                          value: '≥ ${_fmt(rows[i].tiers.dangerSingle!, rows[i].tiers.unit)}',
+                          dotColor: const Color(0xFFDC2626),
                         ),
                     ],
                   ),

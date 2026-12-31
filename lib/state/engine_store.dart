@@ -12,12 +12,14 @@ import '../services/database/database_connection.dart'
 import '../services/database/valence_database.dart';
 import '../services/drug_library_loader.dart';
 import 'engine_persistence.dart';
+import 'estimated_pk_detail.dart';
 import 'legacy_prefs_migration.dart';
 import 'package_insert_repository.dart';
 import 'pkpd_recompute_pipeline.dart';
 import 'pkpd_recompute_worker.dart';
 import 'zh_search_normalizer.dart';
 
+export 'estimated_pk_detail.dart' show EstimatedPkDetail;
 export 'pkpd_recompute_pipeline.dart' show EffectSummary, SubstanceSummary;
 
 part 'engine_store_models.dart';
@@ -65,6 +67,32 @@ abstract class _EngineStoreBase extends ChangeNotifier {
   final List<Map<String, dynamic>> _pendingLegacyDoseEvents = [];
   final Map<String, DrugRecord> _userCustomDrugs = {};
   final Set<String> _libraryDrugIds = {};
+
+  /// Per-parameter estimated-PK provenance (spec §30.13) captured from raw
+  /// drug JSON, keyed by drug_id. The engine record only carries the legacy
+  /// whole-record bool, so display code reads this side map instead.
+  final Map<String, EstimatedPkDetail> _estimatedPkByDrugId = {};
+
+  void _captureEstimatedPk(String drugId, Object? rawDrug) {
+    if (drugId.isEmpty || rawDrug is! Map) return;
+    final detail = EstimatedPkDetail.fromRawDrug(rawDrug);
+    if (detail.anyEstimated) {
+      _estimatedPkByDrugId[drugId] = detail;
+    } else {
+      _estimatedPkByDrugId.remove(drugId);
+    }
+  }
+
+  /// Estimated-PK detail for [drug]: per-parameter map when the source
+  /// record carried one, legacy whole-record form when only the engine
+  /// bool is known, otherwise none.
+  EstimatedPkDetail estimatedPkDetailFor(DrugRecord drug) {
+    final detail = _estimatedPkByDrugId[drug.drugId];
+    if (detail != null && detail.anyEstimated) return detail;
+    return drug.estimatedPk
+        ? const EstimatedPkDetail.all()
+        : const EstimatedPkDetail.none();
+  }
 
   /// Installed external drug libraries (from GitHub URL, ZIP, or JSON).
   List<InstalledDrugLibrary> get installedLibraries =>
@@ -308,6 +336,7 @@ abstract class _EngineStoreBase extends ChangeNotifier {
     _pendingLegacyDoseEvents.clear();
     _userCustomDrugs.clear();
     _libraryDrugIds.clear();
+    _estimatedPkByDrugId.clear();
     _ddiConfig = DdiConfig.empty;
     _ddiLoadError = null;
     PackageInsertRepository.instance.clearCache();
@@ -345,6 +374,11 @@ abstract class _EngineStoreBase extends ChangeNotifier {
     for (final d in _engine.getAllDrugs().toList()) {
       _engine.removeDrug(d.drugId);
     }
+    // Library-sourced provenance is re-captured below; preset/custom
+    // captures survive rebuilds.
+    for (final id in _libraryDrugIds) {
+      _estimatedPkByDrugId.remove(id);
+    }
     _libraryDrugIds.clear();
 
     // 1. Test-injected preset drugs (always empty in production installs)
@@ -365,6 +399,7 @@ abstract class _EngineStoreBase extends ChangeNotifier {
           if (res.record != null) {
             _engine.registerDrugRecord(res.record!);
             _libraryDrugIds.add(res.record!.drugId);
+            _captureEstimatedPk(res.record!.drugId, raw);
           }
         }
       }
@@ -490,9 +525,11 @@ abstract class _EngineStoreBase extends ChangeNotifier {
           if (raw is DrugRecord) {
             _presetDrugs.add(raw);
           } else if (raw is Map) {
-            _presetDrugs.add(
-              DrugRecord.fromRawJson(Map<String, dynamic>.from(raw)),
+            final rec = DrugRecord.fromRawJson(
+              Map<String, dynamic>.from(raw),
             );
+            _presetDrugs.add(rec);
+            _captureEstimatedPk(rec.drugId, raw);
           }
         }
       }
@@ -542,6 +579,7 @@ abstract class _EngineStoreBase extends ChangeNotifier {
           final res = EnginePersistence.parseUserDrugSafely(parsed);
           if (res.record != null) {
             _userCustomDrugs[res.record!.drugId] = res.record!;
+            _captureEstimatedPk(res.record!.drugId, parsed);
           }
         } on Object catch (e) {
           appLog('EngineStore.init skipped malformed custom drug: $e');

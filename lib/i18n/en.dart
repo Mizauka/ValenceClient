@@ -623,6 +623,11 @@ final TvpMessages kTvpEn = TvpMessages(
     journalBadge: 'Perceived Effect Curve',
     allometricBadge: 'Allometric Weight Scaling',
     estimatedBadge: 'Estimated PK',
+    estimatedParamSuffix: ' (estimated)',
+    estimatedParamsNotice: (params) =>
+        'Parameter confidence: $params are class estimates; the remaining parameters are sourced. Curve accuracy is limited by the estimated parameters.',
+    estimatedAllNotice:
+        'Parameter confidence: this record\'s PK parameters are class estimates as a whole; curve accuracy is limited.',
     betaTargetUnreachableBadge: 'Two-compartment model degraded',
     betaTargetUnreachableNotice:
         'Diagnostic: this drug\'s two-compartment parameters cannot reach the stated terminal half-life (k21 ≤ β), so the curve was degraded to one compartment at that half-life. Do not read it as a true two-compartment profile.',
