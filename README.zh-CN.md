@@ -20,7 +20,7 @@
 | 平台 | Windows 10/11 · Android · iOS（未签名构建） · Web（Wasm + JS） |
 | 引擎 | [`valence_pkpd`](https://github.com/Mizauka/ValencePKPD) — 纯 Dart，MIT |
 | 设计系统 | [`valance_ui`](https://github.com/Mizauka/ValanceUIFlutter) — MIT |
-| 数据集 | [`valence_drug_data_list`](https://github.com/Mizauka/ValenceDrugDataList) — 2,970 种物质，CC BY-SA 4.0 |
+| 数据集 | 默认空库（`§10.9`）；可选标准外部药物库 [`valence_drug_data_list`](https://github.com/Mizauka/ValenceDrugDataList) — 586 种常见/临床物质（不含 RC），CC BY-SA 4.0 |
 | 许可 | 应用 GPL-3.0 · 数据 CC BY-SA 4.0 · 包 MIT |
 
 ## 能做什么
@@ -76,7 +76,7 @@
 valence_app                    本仓库（GPL-3.0）
 ├── valance_ui                 设计系统、图表外壳、手势（MIT）
 ├── valence_pkpd               PK/PD、DDI、校准、耐受（MIT）
-└── valence_drug_data_list     数据集与清单（代码 MIT，数据 CC BY-SA）
+└── valence_drug_data_list     契约测试夹具与标准外部药物库示范仓（代码 MIT，数据 CC BY-SA）
         └── 通过契约测试与 valence_pkpd 对齐
 ```
 
@@ -90,14 +90,16 @@ lib/
   engine/        # valence_pkpd 的再导出
   features/      # 感受模块（domain / state / ui）
   i18n/          # 四语文案 + 分领域消息包
-  services/      # 平台桥（IO、窗口外观、系统取色）
+  services/      # 平台桥（IO、全库加密存储、外部药物库加载器）
   state/         # 状态：引擎、工作台、设置、颜色、持久化
   ui/            # 外壳、面板、页面、图表、控件
-test/            # 引擎、状态、UI、契约、金样
+test/            # 引擎、状态、UI、架构守卫、契约、金样
 ```
 
 引擎是不依赖 Flutter 的纯 Dart，可跑 `dart test`、可进 isolate、也可做 CLI。
-数据集的正确性由 CI 里的契约测试保证：2,970 条记录全部经过引擎的严格解析。
+应用安装后默认为空药库（`§10.9`），用户可按需通过标准药物库协议（`valence_library.json`，
+支持 GitHub 仓库链接或本地 `.zip` / `.json`）导入外部药物库，或直接手建自定义单药。
+参考数据集的正确性由 CI 里的跨包严格解析契约测试保证。
 
 ## 平台
 
@@ -114,8 +116,8 @@ test/            # 引擎、状态、UI、契约、金样
 `material_ui` 包提供。
 
 ```bash
-git clone https://github.com/Mizauka/ValanceFlutter.git
-cd ValanceFlutter
+git clone https://github.com/Mizauka/ValenceClient.git
+cd ValenceClient
 flutter pub get
 flutter run -d windows        # 或已连接的 Android / iOS 设备
 ```
@@ -176,20 +178,25 @@ CI 中的 `verify` 任务会跑 `flutter analyze` 与完整测试套件，所有
 
 ## 数据与出处
 
-内置数据集不是「随手编的」：每条记录都带模型类型、分途径参数、单位与 DDI 类别；
-测试套件拒绝任何缺少正的表观分布容积、半衰期、吸收速率与生物利用度的记录。
+Valence 安装后默认采用**空药库**（`§10.9`）。用户可通过标准外部药物库协议
+（`valence_library.json`，见 `spec/30-dataset-and-ddi.md` `§30.9`）填写 GitHub
+仓库链接或导入本地 `.zip` / `.json` 归档，也可完全离线地手动创建自定义单药。
+导入后的药物库保存在本机加密库中，后续无需联网即可 100% 离线运行。
+
+配套标准参考药物库 [`ValenceDrugDataList`](https://github.com/Mizauka/ValenceDrugDataList)
+已移除全部实验性化学品（RC / `black_zone`），包含 7 个数据集共 586 种常见/临床物质
+及 510 份说明书；每条 PK 记录均经严格契约测试校验正的表观分布容积、半衰期、吸收速率与生物利用度：
 
 | 数据集 | 内容 |
 |---|---|
-| `hrtDrugs.json` | 18 种 HRT 物质（雌二醇酯类、CPA、比卡鲁胺、睾酮酯类、黄体酮等） |
-| `general/*.json` | 175 种非处方、补充剂与处方药 |
-| `journal/common_psychoactive.json` | 17 种常见精神活性物质 |
-| `journal/prescription_psychiatric.json` | 195 种精神科处方药 |
-| `journal/china_class2.json` / `china_class1.json` | 100 / 1,087 条参考条目 |
-| `journal/black_zone.json` | 1,378 条，默认隐藏 |
+| `hrtDrugs.json` | HRT / 内分泌物质（雌二醇酯类、CPA、比卡鲁胺、睾酮酯类、黄体酮等） |
+| `general/*.json` | 常见非处方药、补充剂与常见处方药 |
+| `journal/common_psychoactive.json` | 常见精神活性物质 |
+| `journal/prescription_psychiatric.json` | 常见精神科处方药 |
+| `journal/china_class2.json` / `china_class1.json` | 临床精麻与传统经典管制参考条目 |
 
-Journal 分类是**选择性开启**的，每类都有自己的风险提示；DDI 检查器只暴露你已启用
-分类中的类别。
+Journal 分组支持**按数据集选择性开启**，高风险分组带有单独风险提示；DDI 检查器只暴露
+你已启用药物库与分组中的类别。
 
 模型与数据来源，一并致谢：
 
@@ -210,7 +217,8 @@ Journal 分类是**选择性开启**的，每类都有自己的风险提示；DD
 
 ## 隐私
 
-- 没有账号、没有统计、没有后端。唯一的网络行为是你主动点击的链接。
+- 没有账号、没有统计、没有后端。网络请求仅发生在你主动点击外链，或手动通过仓库 URL
+  导入/更新外部药物库时。
 - 用户数据与隐私偏好均存入全库加密的 Drift SQLite 数据库（`SQLite3MultipleCiphers`，
   Web 端为 `sqlite3mc.wasm` + IndexedDB），由系统安全存储中的随机 256-bit 密钥
   （Web 端为不可导出的 WebCrypto 密钥）保护，并支持可选的应用口令锁；
@@ -228,7 +236,7 @@ Journal 分类是**选择性开启**的，每类都有自己的风险提示；DD
 ## 许可
 
 - **应用代码** —— GNU GPL v3.0，见 [`LICENSE`](LICENSE)。
-- **内置数据集** —— CC BY-SA 4.0，见 [`LICENSE-DATA`](LICENSE-DATA)。
+- **参考数据集** —— CC BY-SA 4.0，见 [`LICENSE-DATA`](LICENSE-DATA)。
 - **生态包** —— MIT（`valance_ui`、`valence_pkpd`，以及
   `valence_drug_data_list` 的代码）。
 - **第三方声明** —— [`THIRD_PARTY_LICENSES.md`](THIRD_PARTY_LICENSES.md)。

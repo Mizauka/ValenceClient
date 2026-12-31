@@ -4,8 +4,8 @@
 
 ## §30.1 数据集资产
 
-- 契约测试覆盖 8 个数据集：核心资产（`coreDrugAssets`）+ 按组登记的日志资产（`journalAssetsByGroupId`）。
-- README 记的数据规模是 2,970 种物质；以包内实际内容为准。
+- 自 §10.9 起，客户端运行时默认不内置任何药物数据集，所有药物与 DDI 均由用户通过 §30.9 外部药物库（仓库链接 / ZIP / JSON）或手建自定义单药导入。
+- `valence_drug_data_list` 仍作为 `dev_dependencies` 跨包契约测试夹具与首个标准外部药物库示范仓：其 `main` 分支已完成 RC/黑区清理（7 个数据集共 586 种药物与 510 份说明书，见 §10.9），在下一个正式 tag 发布并执行 `scripts/bump.sh` 前，本仓契约测试暂固定在已发 tag `v0.2.0-alpha.6`。
 - 每个数据集都是一个 JSON 数组或 `{ "drugs": [...] }`；字段命名 snake_case。
 
 ## §30.2 `DrugRecord` 必填字段
@@ -47,10 +47,10 @@
 
 ## §30.6 DDI 配置加载
 
-- 配置来自 `valence_drug_data_list` 的内置资源，经 `DdiConfig.fromJson(json, strict: true)` 解析（`lib/state/engine_store.dart`）。
+- 运行时 DDI 规则来自用户已安装并启用的外部药物库（§30.9 `ddi[]`），由 `lib/state/engine_store.dart` 合并去重后经 `DdiConfig.fromJson` 加载；未安装药物库时为空（`DdiConfig.empty`）。
+- 跨包契约测试继续以 `DdiConfig.fromJson(json, strict: true)` 校验 `valence_drug_data_list` 中的参考 DDI 配置。
 - 解析失败或资源缺失时退化为 `DdiConfig.empty`，UI 显示为空，不让应用崩溃。
-- README 记的现状是 16 个类别、54 条规则；数字随包版本变，以包内实际内容为准。
-- 界面只展示用户已启用分类中的类别。
+- 界面只展示用户已启用分类/数据集中的类别。
 
 ## §30.7 严重度
 
