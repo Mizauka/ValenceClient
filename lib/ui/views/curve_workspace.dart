@@ -269,7 +269,7 @@ class _CurveWorkspaceState extends State<CurveWorkspace> {
                   ),
               ],
             ),
-            if (ctrl.engine.e2ShbgPrediction != null) ...[
+            if (hasActiveE2ShbgPrediction(ctrl.engine.e2ShbgPrediction)) ...[
               const SizedBox(height: 10),
               E2ShbgPredictionCard(
                 prediction: ctrl.engine.e2ShbgPrediction!,

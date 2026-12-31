@@ -18,3 +18,5 @@
 | 12 | 补齐 spec/30 药理扩展字段契约 | 在 `spec/30-dataset-and-ddi.md` 登记 `ddi_washout_h`（§30.10）与 `active_metabolite`（§30.11）字段与严格解析规则，作为 `#3`、`#4` 前置契约 | — | 已完成 |
 | 13 | PK/PD P3 混合半机理分子动力学演进 | 引入可选 `molecular_pk` 层（动态 CYP/UGT/CES 酶池与 PK 级 DDI 曲线调制、Well-Stirred 首过、Vermeulen SHBG 游离激素平衡、脑内 $K_{p,uu}$ 与 $k_{\text{on}}/k_{\text{off}}$ 滞后、个体酶活性校准，详见 `plan/pkpd_todo.md` P3 #14–#18） | 4, 5 | 计划中 |
 | 14 | 引入 BMI/体脂率 PK/PD 体成分接口与 E2 HRT SHBG 预测 | 升级 `valence_pkpd` 至 `v0.3.0-alpha.3`，登记 §20.11 `physiology` 切片与 §30.12 `vd_scaling_mode`/`log_p` 预留字段，落地加密数据库 v3 迁移、设置页身高/BMI/体脂率配置、SHBG 化验组录入与 E2 HRT 动态 SHBG/游离 E2 预测面板 | 2, 4, 5 | 已完成 |
+| 15 | 修复体成分 PK/PD 与 E2 SHBG 审查问题 | 修复 `valence_pkpd` 门脉首过解析 Bateman 闭式解与 EV 截断、SHBG 化验窗边界与停药后指数衰减、因果 CPA/MPA 修饰、显式体脂率优先级、稳态窗去预填充、`bi_exponential` 与母体/尾窗缩放一致性；修复客户端清除选填保留扩展字段、SHBG 卡片无框风格与停药隐藏、移动端时间轴 SHBG 摘要条与血检轨过滤；双仓自动化测试全绿，待 `valence_pkpd` 发 `v0.3.0-alpha.4` 后走 `scripts/bump.sh` 同步 | 14 | 待验证 |
+

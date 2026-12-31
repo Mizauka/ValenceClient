@@ -14,6 +14,8 @@ import '../../../state/app_scope.dart';
 import '../../../state/date_time_utils.dart';
 import '../../../state/engine_store.dart';
 import '../../../state/substance_colors_store.dart';
+import '../../../state/workbench_store.dart' show MobileTab;
+import '../../widgets/e2_shbg_prediction_card.dart';
 import '../curve/curve_kpi_widgets.dart';
 import 'vertical_timeline_cards.dart';
 import 'vertical_timeline_model.dart';
@@ -351,6 +353,22 @@ class _MobileVerticalTimelineHomeState
                       ),
                     ),
                   ),
+                if (!isMoodOnlyTimeline &&
+                    hasActiveE2ShbgPrediction(ctrl.engine.e2ShbgPrediction))
+                  Padding(
+                    padding: EdgeInsets.fromLTRB(
+                      scale.panePad,
+                      6,
+                      scale.panePad,
+                      0,
+                    ),
+                    child: E2ShbgCompactStrip(
+                      prediction: ctrl.engine.e2ShbgPrediction!,
+                      messages: msg.physiologyShbg,
+                      onTap: () =>
+                          ctrl.workbench.setMobileTab(MobileTab.calibration),
+                    ),
+                  ),
                 // Main bidirectional timeline area (horizontal axis + scrollable canvas),
                 // height-bounded strictly above the floating bottom dock with clean margin.
                 Expanded(
@@ -524,7 +542,9 @@ class _MobileVerticalTimelineHomeState
                             ? const <({double epochH, Color color})>[]
                             : <({double epochH, Color color})>[
                                 for (final lab in ctrl.engine.labResults)
-                                  if (lab.timeH >= topEpochH &&
+                                  if (lab.groupId.trim().toUpperCase() !=
+                                          'SHBG' &&
+                                      lab.timeH >= topEpochH &&
                                       lab.timeH <= bottomEpochH)
                                     (
                                       epochH: lab.timeH,
