@@ -519,7 +519,7 @@ class _RightPanelState extends State<RightPanel> {
             ),
           ),
         ],
-        if (ctrl.engine.e2ShbgPrediction != null) ...[
+        if (hasActiveE2ShbgPrediction(ctrl.engine.e2ShbgPrediction)) ...[
           const SizedBox(height: 12),
           E2ShbgPredictionCard(
             prediction: ctrl.engine.e2ShbgPrediction!,

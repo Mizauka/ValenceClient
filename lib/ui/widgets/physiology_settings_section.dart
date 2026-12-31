@@ -170,7 +170,13 @@ class _PhysiologySettingsSectionState extends State<PhysiologySettingsSection> {
     final safeW = (curW.isFinite && curW >= 10 && curW <= 400)
         ? curW
         : ctrl.engine.weight;
-    final next = UserPhysiology(weightKg: safeW);
+    final next = ctrl.engine.physiology.copyWith(
+      weightKg: safeW,
+      heightCm: null,
+      bodyFatPercent: null,
+      albuminGL: kDefaultAlbuminGL,
+      baselineShbgNmolL: null,
+    );
     _heightCtrl.clear();
     _bodyFatCtrl.clear();
     _albuminCtrl.clear();
@@ -190,7 +196,10 @@ class _PhysiologySettingsSectionState extends State<PhysiologySettingsSection> {
     _syncFromEngine(ctrl.engine.physiology);
     final preview = _buildDraftPreview(ctrl.engine.physiology);
     final hasAnyOptional =
-        preview.hasExtendedProfile ||
+        preview.validHeightCm != null ||
+        preview.validBodyFatPercent != null ||
+        (preview.validAlbuminGL - kDefaultAlbuminGL).abs() > 1e-6 ||
+        preview.validBaselineShbgNmolL != null ||
         _heightCtrl.text.trim().isNotEmpty ||
         _bodyFatCtrl.text.trim().isNotEmpty ||
         _albuminCtrl.text.trim().isNotEmpty ||

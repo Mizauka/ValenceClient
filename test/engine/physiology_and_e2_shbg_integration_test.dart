@@ -393,5 +393,130 @@ void main() {
         }
       },
     );
+
+    testWidgets(
+      'PhysiologySettingsSection Reset Optional preserves reserved hidden fields, E2ShbgPredictionCard stays borderless, and E2ShbgCompactStrip works cleanly',
+      (tester) async {
+        SharedPreferences.setMockInitialValues({});
+        final ctrl = ValenceAppController();
+        await ctrl.init(
+          presetDrugs: _loadHrtAndAlcoholPresets(),
+          useInMemoryDatabase: true,
+        );
+        addTearDown(ctrl.dispose);
+
+        await ctrl.engine.setPhysiology(
+          const UserPhysiology(
+            weightKg: 66.0,
+            heightCm: 171.0,
+            bodyFatPercent: 24.0,
+            albuminGL: 41.0,
+            baselineShbgNmolL: 48.0,
+            ageYears: 29.0,
+            leanBodyMassKgOverride: 50.0,
+            cypPhenotypes: {'CYP2D6': 'IM'},
+          ),
+        );
+
+        await tester.pumpWidget(
+          ValenceScope(
+            controller: ctrl,
+            child: MaterialApp(
+              theme: ctrl.theme.materialTheme,
+              home: Scaffold(
+                body: SingleChildScrollView(
+                  child: PhysiologySettingsSection(ctrl: ctrl),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Tap Reset Optional (accordion opens automatically since albumin/baselineShbg are set)
+        await tester.tap(
+          find.byKey(const ValueKey('settings-physiology-reset-btn')),
+        );
+        await tester.pumpAndSettle();
+
+        final afterReset = ctrl.engine.physiology;
+        expect(afterReset.weightKg, closeTo(66.0, 1e-6));
+        expect(afterReset.heightCm, isNull);
+        expect(afterReset.bodyFatPercent, isNull);
+        expect(afterReset.albuminGL, closeTo(kDefaultAlbuminGL, 1e-6));
+        expect(afterReset.baselineShbgNmolL, isNull);
+        // Reserved hidden extension hooks must remain intact
+        expect(afterReset.ageYears, closeTo(29.0, 1e-6));
+        expect(afterReset.leanBodyMassKgOverride, closeTo(50.0, 1e-6));
+        expect(afterReset.cypPhenotypes['CYP2D6'], 'IM');
+
+        // Active vs discontinued E2 SHBG gating
+        final nowH = DateTime.now().millisecondsSinceEpoch / 3600000.0;
+        await ctrl.engine.addDose(
+          DoseRecord(
+            doseId: 'old-e2',
+            drugId: 'hrt_e2',
+            doseAmount: 4.0,
+            timestamp: nowH - 24.0 * 120.0, // 120 days ago -> cleared to 0
+            route: 'oral',
+          ),
+        );
+        expect(hasActiveE2ShbgPrediction(ctrl.engine.e2ShbgPrediction), isFalse);
+
+        await ctrl.engine.addDose(
+          DoseRecord(
+            doseId: 'active-e2',
+            drugId: 'hrt_e2',
+            doseAmount: 4.0,
+            timestamp: nowH - 2.0,
+            route: 'oral',
+          ),
+        );
+        final activePred = ctrl.engine.e2ShbgPrediction!;
+        expect(hasActiveE2ShbgPrediction(activePred), isTrue);
+
+        // Verify outer E2ShbgPredictionCard has no 4-sided Border.all and
+        // E2ShbgCompactStrip renders without overflow on 320px width + fires onTap
+        var tapped = false;
+        await tester.pumpWidget(
+          ValenceScope(
+            controller: ctrl,
+            child: MaterialApp(
+              theme: ctrl.theme.materialTheme,
+              home: Scaffold(
+                body: SizedBox(
+                  width: 320,
+                  child: Column(
+                    children: [
+                      E2ShbgPredictionCard(
+                        prediction: activePred,
+                        messages: ctrl.messages.physiologyShbg,
+                      ),
+                      const SizedBox(height: 8),
+                      E2ShbgCompactStrip(
+                        prediction: activePred,
+                        messages: ctrl.messages.physiologyShbg,
+                        onTap: () => tapped = true,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final outerCard = tester.widget<Container>(
+          find.byKey(const ValueKey('e2-shbg-prediction-card')),
+        );
+        expect(outerCard.decoration, isNull);
+
+        await tester.tap(find.byKey(const ValueKey('timeline-e2-shbg-strip')));
+        await tester.pumpAndSettle();
+        expect(tapped, isTrue);
+        expect(tester.takeException(), isNull);
+      },
+    );
   });
 }

@@ -4,9 +4,23 @@ import 'package:valance_ui/valance_ui.dart';
 import '../../engine/index.dart';
 import '../../i18n/i18n.dart';
 
-/// Compact card presenting dynamic E2 HRT SHBG (`nmol/L`) and Vermeulen
-/// Free / Bioavailable Estradiol predictions with route, BMI, and lab-anchor
-/// status badges.
+/// Returns `true` when [prediction] represents an active or still-elevated
+/// E2 HRT regimen at `nowH`, hiding stale `0.00 pg/mL` summary cards after
+/// discontinuation while preserving historical `snapshotAt` queries.
+bool hasActiveE2ShbgPrediction(E2ShbgPrediction? prediction, {double? nowH}) {
+  if (prediction == null || prediction.timeH.isEmpty) return false;
+  final refNowH = nowH ?? (DateTime.now().millisecondsSinceEpoch / 3600000.0);
+  if (refNowH > prediction.timeH.last + 24.0 * 35.0) {
+    return false;
+  }
+  return prediction.currentTotalE2PgMl > 0.05 ||
+      (prediction.steadyStateShbgNmolL - prediction.currentShbgNmolL).abs() >=
+          1.0;
+}
+
+/// Compact borderless card presenting dynamic E2 HRT SHBG (`nmol/L`) and
+/// Vermeulen Free / Bioavailable Estradiol predictions with route, BMI, and
+/// lab-anchor status badges.
 class E2ShbgPredictionCard extends StatelessWidget {
   const E2ShbgPredictionCard({
     super.key,
@@ -39,10 +53,7 @@ class E2ShbgPredictionCard extends StatelessWidget {
     return Container(
       key: const ValueKey('e2-shbg-prediction-card'),
       padding: EdgeInsets.all(compact ? 10 : 12),
-      decoration: BoxDecoration(
-        color: t.bgActivity,
-        border: Border.all(color: t.dividerHairline),
-      ),
+      color: t.bgActivity,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -244,3 +255,74 @@ class _ShbgMetricCell extends StatelessWidget {
     );
   }
 }
+
+/// Single-row borderless SHBG & Free E2 summary strip for compact surfaces
+/// such as Mobile Vertical Timeline Home, opening Calibration on tap.
+class E2ShbgCompactStrip extends StatelessWidget {
+  const E2ShbgCompactStrip({
+    super.key,
+    required this.prediction,
+    required this.messages,
+    this.onTap,
+  });
+
+  final E2ShbgPrediction prediction;
+  final PhysiologyShbgMessages messages;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.vl;
+    final scale = context.vlScale;
+
+    final summaryText =
+        'SHBG ${prediction.currentShbgNmolL.toStringAsFixed(1)} nmol/L · '
+        '${messages.freeE2Label} ${prediction.currentFreeE2PgMl.toStringAsFixed(2)} pg/mL '
+        '(${prediction.currentFreeE2Percent.toStringAsFixed(1)}%)';
+
+    return GestureDetector(
+      key: const ValueKey('timeline-e2-shbg-strip'),
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+        decoration: BoxDecoration(
+          color: t.bgActivity,
+          border: Border(left: BorderSide(color: t.primary.base, width: 3)),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                summaryText,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: t.textPrimary,
+                  fontSize: scale.fontXs,
+                  fontWeight: FontWeight.w600,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+            ),
+            if (prediction.isLabAnchored) ...[
+              const SizedBox(width: 6),
+              VlPillBadge(
+                label: messages.labAnchoredBadge,
+                backgroundColor: t.primary.base.withValues(alpha: 0.14),
+                textColor: t.primary.base,
+                fontSize: scale.fontXs,
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+              ),
+            ],
+            if (onTap != null) ...[
+              const SizedBox(width: 6),
+              VlIcon('chevron-right', size: 12, color: t.textMuted),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+

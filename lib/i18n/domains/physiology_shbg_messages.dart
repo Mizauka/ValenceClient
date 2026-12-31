@@ -20,7 +20,6 @@ class PhysiologyShbgMessages {
     required this.clearOptionalBtn,
     required this.bmiChip,
     required this.lbmChip,
-    required this.lbmEstimatedSuffix,
     required this.bsaChip,
     required this.weightOnlyModeHint,
     required this.savedToast,
@@ -59,7 +58,6 @@ class PhysiologyShbgMessages {
   final String Function(double bmi) bmiChip;
   final String Function(double lbmKg, double bfPct, {required bool estimated})
   lbmChip;
-  final String lbmEstimatedSuffix;
   final String Function(double bsaM2) bsaChip;
   final String weightOnlyModeHint;
   final String savedToast;
@@ -102,7 +100,6 @@ final Map<VlLocale, PhysiologyShbgMessages> kPhysiologyShbgMessages = {
     bmiChip: (bmi) => 'BMI ${bmi.toStringAsFixed(1)}',
     lbmChip: (lbmKg, bfPct, {required bool estimated}) =>
         'LBM ${lbmKg.toStringAsFixed(1)} kg · BF ${bfPct.toStringAsFixed(0)}%${estimated ? ' (est.)' : ''}',
-    lbmEstimatedSuffix: '(est.)',
     bsaChip: (bsaM2) => 'BSA ${bsaM2.toStringAsFixed(2)} m²',
     weightOnlyModeHint: 'Weight-only PK mode active (add height or body fat % to enable body-composition scaling)',
     savedToast: 'Body composition profile saved and PK/PD updated',
@@ -143,7 +140,6 @@ final Map<VlLocale, PhysiologyShbgMessages> kPhysiologyShbgMessages = {
     bmiChip: (bmi) => 'BMI ${bmi.toStringAsFixed(1)}',
     lbmChip: (lbmKg, bfPct, {required bool estimated}) =>
         '去脂體重 ${lbmKg.toStringAsFixed(1)} kg · 體脂 ${bfPct.toStringAsFixed(0)}%${estimated ? '（估算）' : ''}',
-    lbmEstimatedSuffix: '（估算）',
     bsaChip: (bsaM2) => '體表面積 ${bsaM2.toStringAsFixed(2)} m²',
     weightOnlyModeHint: '目前為純體重 PK 模式（補充身高或體脂率可啟用體成分縮放）',
     savedToast: '生理與體成分檔案已儲存，已重算 PK/PD',
@@ -184,7 +180,6 @@ final Map<VlLocale, PhysiologyShbgMessages> kPhysiologyShbgMessages = {
     bmiChip: (bmi) => 'BMI ${bmi.toStringAsFixed(1)}',
     lbmChip: (lbmKg, bfPct, {required bool estimated}) =>
         '除脂肪体重 ${lbmKg.toStringAsFixed(1)} kg · 体脂肪 ${bfPct.toStringAsFixed(0)}%${estimated ? '（推定）' : ''}',
-    lbmEstimatedSuffix: '（推定）',
     bsaChip: (bsaM2) => 'BSA ${bsaM2.toStringAsFixed(2)} m²',
     weightOnlyModeHint: '体重のみの PK モード（身長または体脂肪率の入力で体組成補正が有効になります）',
     savedToast: '体組成プロファイルを保存し PK/PD を再計算しました',
@@ -225,7 +220,6 @@ final Map<VlLocale, PhysiologyShbgMessages> kPhysiologyShbgMessages = {
     bmiChip: (bmi) => 'BMI ${bmi.toStringAsFixed(1)}',
     lbmChip: (lbmKg, bfPct, {required bool estimated}) =>
         '去脂体重 ${lbmKg.toStringAsFixed(1)} kg · 体脂 ${bfPct.toStringAsFixed(0)}%${estimated ? '（估算）' : ''}',
-    lbmEstimatedSuffix: '（估算）',
     bsaChip: (bsaM2) => '体表面积 ${bsaM2.toStringAsFixed(2)} m²',
     weightOnlyModeHint: '当前为纯体重 PK 模式（补充身高或体脂率可启用体成分缩放）',
     savedToast: '生理与体成分档案已保存，已重算 PK/PD',
