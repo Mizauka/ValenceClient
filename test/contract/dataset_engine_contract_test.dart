@@ -204,7 +204,9 @@ void main() {
         expect(getDosageTiers(byId['hrt_e2'], 'patchApply')?.common, 100);
         expect(getDosageTiers(byId['hrt_p4'], 'oral')?.common, 200);
         expect(getDosageTiers(byId['hrt_cpa'], 'oral')?.common, 12.5);
-        expect(getDosageTiers(byId['journal_apap'], 'oral')?.danger, 4000);
+        final apapTiers = getDosageTiers(byId['journal_apap'], 'oral');
+        expect(apapTiers?.maxDaily, 4000);
+        expect(apapTiers?.danger, greaterThanOrEqualTo(4000));
         expect(
           evaluateDoseSeverity(
             900,

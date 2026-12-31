@@ -578,7 +578,7 @@ final TvpMessages kTvpZhTw = TvpMessages(
       'sc_k1_scale': '皮下注射釋放縮放',
       'iv_bolus': '靜脈推注瞬時給藥',
       'widmark_r': 'Widmark 分佈因子 r (L/kg)',
-      'widmark_vmax_mg_dl_h': '零級消除 Vmax (mg/dL/h)',
+      'widmark_vmax_mg_dl_h': '飽和消除 Vmax (mg/dL/h)',
       'widmark_km_mg_dl': '米氏常數 Km (mg/dL)',
       'common_dose_mg': '常規參考劑量 (mg)',
       'density_g_per_ml': '液體密度 (g/mL)',
@@ -621,7 +621,7 @@ final TvpMessages kTvpZhTw = TvpMessages(
     phaseTotal: '總時長 Total',
     sourceTitle: '資料來源與模型參考：',
     sourceHrt: '參考 hrt.mahiro.uk 與 Transfeminine Science 藥代動力學公開模型參數。',
-    sourceJournal: '參考 Oyama Journal (journal.mahiro.uk) 收錄條目及 PsychonautWiki / TripSit / Wikipedia / Wikidata 上游公開藥理資料；服用後將同時展示血藥濃度代謝 (PK) 曲線與主觀藥效感知曲線。',
+    sourceJournal: '參考 Oyama Journal (odyama.top) 收錄條目及 PsychonautWiki / TripSit / Wikipedia / Wikidata 上游公開藥理資料；服用後將同時展示血藥濃度代謝 (PK) 曲線與主觀藥效感知曲線。',
     sourceCustomWithEffect:
         '使用者自訂物質參數；已標註 journal 標籤，服用後將同時展示血藥濃度代謝曲線與主觀藥效感知曲線。',
     sourceCustomPkOnly: '使用者自訂物質參數；服用後繪製藥代血藥濃度曲線。',
@@ -717,12 +717,12 @@ final TvpMessages kTvpZhTw = TvpMessages(
       ),
       CreditEntryText(
         id: 'journal',
-        title: 'Oyama Journal (journal.mahiro.uk)',
+        title: 'Oyama Journal (odyama.top)',
         subtitle: '精神活性與內分泌物質索引、時間軸與藥效曲線參考',
-        url: 'https://journal.mahiro.uk/',
+        url: 'https://odyama.top/',
         description:
-            '參考其 3,041 種物質的索引、翻譯名與主觀效應時間軸，重現分段三次 Bézier「主觀藥效感知曲線」及 Widmark 模型。',
-        tags: ['3,041 物質', '主觀藥效曲線', 'Widmark'],
+            '參考其上游物質索引、翻譯名與主觀效應時間軸，重現分段三次 Bézier「主觀藥效感知曲線」及 Widmark / Michaelis-Menten 模型。',
+        tags: ['物質索引', '主觀藥效曲線', 'Widmark / MM'],
       ),
       CreditEntryText(
         id: 'tfs',

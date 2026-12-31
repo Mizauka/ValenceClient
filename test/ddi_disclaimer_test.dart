@@ -372,16 +372,27 @@ void main() {
       await t.pumpWidget(ValenceRootApp(controller: c));
       await t.pumpAndSettle();
 
-      // Exactly ONE aggregated gentle caution card (instead of 10 pairwise cards!)
-      expect(c.engine.activeDdiWarnings.length, 1);
-      expect(c.engine.activeDdiWarnings.first.severity, DdiSeverity.caution);
-      expect(c.engine.activeDdiWarnings.first.isAggregated, isTrue);
-      expect(c.engine.activeDdiWarnings.first.participants.length, 5);
+      // Multi-drug CNS sedation still collapses into 1 aggregated 5-drug caution cluster
+      // (while lithium/CYP monitoring cards may also appear at caution level).
+      expect(c.engine.activeDdiWarnings, isNotEmpty);
+      expect(
+        c.engine.activeDdiWarnings.every(
+          (w) => w.severity == DdiSeverity.caution,
+        ),
+        isTrue,
+      );
+      final sedClusters = c.engine.activeDdiWarnings
+          .where((w) => w.isAggregated && w.mechanism == 'cns_sedation')
+          .toList();
+      expect(sedClusters.length, 1);
+      expect(sedClusters.first.participants.length, 5);
 
       expect(
         find.descendant(
           of: find.byType(CurveWorkspace),
-          matching: find.text('当前在效联用警告 (1)'),
+          matching: find.text(
+            '当前在效联用警告 (${c.engine.activeDdiWarnings.length})',
+          ),
         ),
         findsOneWidget,
       );
@@ -397,7 +408,7 @@ void main() {
           of: find.byType(CurveWorkspace),
           matching: find.text('谨慎'),
         ),
-        findsOneWidget,
+        findsWidgets,
       );
       // No red danger, no orange unsafe, no emergency hospital banner, no alcohol dehydration copy!
       expect(

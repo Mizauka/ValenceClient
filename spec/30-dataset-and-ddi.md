@@ -18,6 +18,7 @@
 | `parameters` | object | 见 §30.3 |
 | `model_type` | string | `multiCompartment`、`trackedOnly` 等，见 `ModelType` |
 | `tracked_only` | bool | 仅记录、不参与 PK 模拟 |
+| `is_parent` | bool | 可选；显式声明该记录为同 `group_id` 物质族的母体基准，消除字典遍历顺序依赖 |
 
 用户自定义药在引擎里标记为 `DrugSource.custom`，导出时走 `toRawJson()`。
 
@@ -54,25 +55,26 @@
 
 ## §30.7 严重度
 
-`DdiSeverity` 取值（按严重度从低到高）：
+`DdiSeverity` 取值（按严重度从低到高，与引擎 `_kSeverityRank` 一致）：
 
-| 值 | 含义 |
-| --- | --- |
-| `lowRisk` | 低风险 |
-| `caution` | 谨慎 |
-| `danger` | 危险 |
-| `unsafe` | 禁用 |
-| `synergy` | 协同 |
+| 值 | 含义 | 运行时告警行为 |
+| --- | --- | --- |
+| `lowRisk` | 低风险 / 参考提示 | 仅在 DDI 查询表展示，不触发时间轴主动弹窗告警 |
+| `synergy` | 协同 | 触发提示告警 |
+| `caution` | 谨慎 | 触发注意告警 |
+| `unsafe` | 不安全 / 应避免 | 触发高风险告警 |
+| `danger` | 危险 / 禁忌 | 触发最高级危险拦截告警 |
 
 颜色与文案分别由 `ddiSeverityColor` / `ddiSeverityLabel` 决定，不要在页面里另写一套映射。
 
 ## §30.8 DDI 规则字段
 
-每条规则至少带：
+每条规则支持跨类（`a != b`）与显式类内（`a == b`，如 `mood_stabilizer_anticonvulsant × mood_stabilizer_anticonvulsant`）配对，至少带：
 
 | 字段 | 类型 | 说明 |
 | --- | --- | --- |
 | `severity` | `DdiSeverity` | 见 §30.7 |
+| `mechanism` | string | 机制键：`cns_sedation` / `serotonin_toxicity` / `seizure_threshold` / `cardiovascular_stimulant` / `lithium_toxicity` / `metabolic_hepatic` / `psychedelic_modulation` / `cyp_metabolic` / `qt_prolongation` / `hypotension` / `anticholinergic` / `other` |
 | `sources` | array | 来源文献或链接；UI 在详情里展示 |
 | `reviewed_at` | string | 最近复核日期 |
 
