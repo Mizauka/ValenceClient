@@ -60,6 +60,9 @@ class _DrugDetailViewState extends State<DrugDetailView> {
         final betaTargetUnreachable = ctrl.engine.rawResults.any(
           (r) => r.groupId == groupId && r.betaTargetUnreachable,
         );
+        // Per-parameter estimated-PK provenance (spec §30.13); falls back
+        // to the legacy whole-record bool when no detail was captured.
+        final estimatedPk = ctrl.engine.estimatedPkDetailFor(drug);
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -151,7 +154,7 @@ class _DrugDetailViewState extends State<DrugDetailView> {
                                     bg: t.bgChip,
                                     fg: t.textSecondary,
                                   ),
-                                if (drug.estimatedPk)
+                                if (estimatedPk.anyEstimated)
                                   _PillBadge(
                                     text: dd.estimatedBadge,
                                     bg: t.bgChip,
@@ -259,6 +262,30 @@ class _DrugDetailViewState extends State<DrugDetailView> {
                 ),
               ),
             ],
+            if (estimatedPk.anyEstimated) ...[
+              const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: t.bgActivity,
+                  border: Border.all(color: t.dividerHairline),
+                ),
+                child: Text(
+                  estimatedPk.all
+                      ? dd.estimatedAllNotice
+                      : dd.estimatedParamsNotice(
+                          estimatedPk.parameters
+                              .map((k) => dd.params[k] ?? k)
+                              .join(', '),
+                        ),
+                  style: TextStyle(
+                    color: t.textSecondary,
+                    fontSize: scale.fontXs,
+                    height: 1.5,
+                  ),
+                ),
+              ),
+            ],
             const SizedBox(height: 14),
             _InfoSectionCard(
               title: dd.basicSection,
@@ -304,7 +331,8 @@ class _DrugDetailViewState extends State<DrugDetailView> {
                 for (final e in drug.parameters.entries)
                   (
                     dd.params[e.key] ?? e.key,
-                    double.parse(e.value.toStringAsPrecision(4)).toString(),
+                    '${double.parse(e.value.toStringAsPrecision(4))}'
+                    '${estimatedPk.isEstimated(e.key) ? dd.estimatedParamSuffix : ''}',
                   ),
               ],
             ),

@@ -598,6 +598,9 @@ final TvpMessages kTvpZhCn = TvpMessages(
     journalBadge: '含主观药效曲线',
     allometricBadge: '异速体重缩放',
     estimatedBadge: '分类估算参数',
+    estimatedParamSuffix: '（估算）',
+    estimatedParamsNotice: (params) => '参数置信度：$params 为分类估算值，其余参数有来源依据；曲线精度受估算参数限制。',
+    estimatedAllNotice: '参数置信度：该记录的 PK 参数整体为分类估算值，曲线精度有限。',
     betaTargetUnreachableBadge: '二室模型已降级',
     betaTargetUnreachableNotice:
         '诊断：该药物的二室参数无法达到所标示的终端半衰期（k21 ≤ β），曲线已按该半衰期降级为一室模型，请勿将其读作真正的二室分布曲线。',

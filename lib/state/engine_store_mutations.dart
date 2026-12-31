@@ -544,6 +544,7 @@ mixin _EngineStoreMutationsMixin on _EngineStoreBase {
   Future<DrugRecord> addDrug(Map<String, dynamic> rawDrug) async {
     final rec = _engine.registerDrug(rawDrug);
     _userCustomDrugs[rec.drugId] = rec;
+    _captureEstimatedPk(rec.drugId, rawDrug);
     final resolvedDoses = _tryResolvePendingLegacyDosesInMemory();
     _recompute(
       dirtyGroups: resolvedDoses > 0 ? null : {resolveDrugGroupId(rec)},
@@ -565,6 +566,7 @@ mixin _EngineStoreMutationsMixin on _EngineStoreBase {
   Future<void> deleteDrug(String drugId) async {
     final prevGroup = _dirtyGroupSetForDrug(drugId);
     _userCustomDrugs.remove(drugId);
+    _estimatedPkByDrugId.remove(drugId);
     _engine.removeDrug(drugId);
     _recompute(dirtyGroups: prevGroup);
     _notify();
@@ -891,6 +893,7 @@ mixin _EngineStoreMutationsMixin on _EngineStoreBase {
         final res = EnginePersistence.parseUserDrugSafely(raw);
         if (res.record != null) {
           _userCustomDrugs[res.record!.drugId] = res.record!;
+          _captureEstimatedPk(res.record!.drugId, raw);
           _engine.registerDrugRecord(res.record!);
           drugsImported++;
           if (res.repaired) repairedDrugs++;

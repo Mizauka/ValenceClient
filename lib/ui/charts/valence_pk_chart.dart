@@ -9,6 +9,7 @@ import '../../state/app_scope.dart';
 import '../../state/date_time_utils.dart';
 import '../../state/substance_colors_store.dart';
 import 'chart_export.dart';
+import 'pk_csv_export.dart';
 import 'pk_chart_painter.dart';
 
 enum PkTimeWindow { day, h48, week, month, all }
@@ -889,27 +890,9 @@ class _ValencePkChartState extends State<ValencePkChart> {
 
     final buf = StringBuffer();
     if (fmt == 'csv') {
-      buf.writeln(
-        'drug,unit,iso_time,time_h,predicted,calibrated,ci68_low,ci68_high,ci95_low,ci95_high',
-      );
-      for (final r in results) {
-        final b = bands[r.drugName];
-        for (var i = 0; i < r.timeH.length; i++) {
-          final th = r.timeH[i];
-          final iso = DateTime.fromMillisecondsSinceEpoch(
-            (th * 3600000).round(),
-          ).toUtc().toIso8601String();
-          buf.writeln(
-            '${r.drugName},${r.displayUnit},$iso,${th.toStringAsFixed(4)},'
-            '${r.concentrations[i].toStringAsFixed(4)},'
-            '${b != null ? b.calibrated[i].toStringAsFixed(4) : ''},'
-            '${b != null ? b.ci68Low[i].toStringAsFixed(4) : ''},'
-            '${b != null ? b.ci68High[i].toStringAsFixed(4) : ''},'
-            '${b != null ? b.ci95Low[i].toStringAsFixed(4) : ''},'
-            '${b != null ? b.ci95High[i].toStringAsFixed(4) : ''}',
-          );
-        }
-      }
+      // CI columns stay blank when the band has no uncertainty interval
+      // (hasUncertaintyBand == false); see buildPkCsvExport.
+      buf.write(buildPkCsvExport(results, bands));
     } else if (fmt == 'json') {
       buf.write(ctrl.engine.exportAllDataJson());
     } else {

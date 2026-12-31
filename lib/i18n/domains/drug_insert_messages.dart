@@ -10,6 +10,10 @@ class DrugInsertMessages {
     required this.tierStrong,
     required this.tierDanger,
     required this.tierMaxDaily,
+    required this.tierScopeSingle,
+    required this.tierScopeDaily,
+    required this.tierMaxSingle,
+    required this.tierDangerSingle,
     required this.tierEstimatedBadge,
     required this.tiersNotApplicableText,
     required this.tiersNoVerifiableDataText,
@@ -38,6 +42,10 @@ class DrugInsertMessages {
   final String tierStrong;
   final String tierDanger;
   final String tierMaxDaily;
+  final String tierScopeSingle;
+  final String tierScopeDaily;
+  final String tierMaxSingle;
+  final String tierDangerSingle;
   final String tierEstimatedBadge;
   final String tiersNotApplicableText;
   final String tiersNoVerifiableDataText;
@@ -69,6 +77,10 @@ final Map<VlLocale, DrugInsertMessages> kDrugInsertMessages = {
     tierStrong: '重 / 治疗上限',
     tierDanger: '危险警戒',
     tierMaxDaily: '参考日上限',
+    tierScopeSingle: '单次剂量分级',
+    tierScopeDaily: '每日总量分级（非单次）',
+    tierMaxSingle: '参考单次上限',
+    tierDangerSingle: '单次危险警戒',
     tierEstimatedBadge: '估算值',
     tiersNotApplicableText: '剂量分级不适用于该物质（如吸入/局部用药或代谢物），无分级数据。',
     tiersNoVerifiableDataText: '暂无可核实的剂量分级数据。',
@@ -98,6 +110,10 @@ final Map<VlLocale, DrugInsertMessages> kDrugInsertMessages = {
     tierStrong: '重 / 治療上限',
     tierDanger: '危險警戒',
     tierMaxDaily: '參考日上限',
+    tierScopeSingle: '單次劑量分級',
+    tierScopeDaily: '每日總量分級（非單次）',
+    tierMaxSingle: '參考單次上限',
+    tierDangerSingle: '單次危險警戒',
     tierEstimatedBadge: '估算值',
     tiersNotApplicableText: '劑量分級不適用於該物質（如吸入／局部用藥或代謝物），無分級資料。',
     tiersNoVerifiableDataText: '暫無可核實的劑量分級資料。',
@@ -127,6 +143,10 @@ final Map<VlLocale, DrugInsertMessages> kDrugInsertMessages = {
     tierStrong: 'Strong / High',
     tierDanger: 'Danger',
     tierMaxDaily: 'Max daily ref',
+    tierScopeSingle: 'Per-dose tiers',
+    tierScopeDaily: 'Daily-total tiers (not per dose)',
+    tierMaxSingle: 'Max single ref',
+    tierDangerSingle: 'Single-dose danger',
     tierEstimatedBadge: 'Estimated',
     tiersNotApplicableText:
         'Dosage tiers do not apply to this substance (e.g. inhaled/local use or a metabolite); no tier data.',
@@ -157,6 +177,10 @@ final Map<VlLocale, DrugInsertMessages> kDrugInsertMessages = {
     tierStrong: '強 / 高用量',
     tierDanger: '危険警戒',
     tierMaxDaily: '1日上限目安',
+    tierScopeSingle: '1回量レンジ',
+    tierScopeDaily: '1日総量レンジ（1回量ではない）',
+    tierMaxSingle: '1回上限目安',
+    tierDangerSingle: '1回危険警戒',
     tierEstimatedBadge: '推定値',
     tiersNotApplicableText: 'この物質には用量レンジが適用されません（吸入・局所使用や代謝物など）。レンジ情報はありません。',
     tiersNoVerifiableDataText: '検証可能な用量レンジ情報がありません。',

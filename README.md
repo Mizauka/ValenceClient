@@ -53,11 +53,12 @@ Everything runs on your own device. No account, no analytics, no server.
 
 ### Understand
 
-- 245 drug–drug interaction rules across 33 substance classes (233 active alert
-  rules including critical intra-class warnings, plus 12 lookup-only reference
-  notes: 6 `lowRisk` rules and 6 further rules whose `sources` are solely
-  `UNVERIFIED`-marked — greyed in the lookup table, never raising active
-  alerts; mixed FDA/literature + `UNVERIFIED` rules still alert). Every rule carries its `sources` and a `reviewed_at` date;
+- 414 drug–drug interaction rules across 46 substance classes (258 active alert
+  rules including critical intra-class warnings, plus 156 lookup-only reference
+  notes: 151 `lowRisk` rules and 8 rules whose `sources` are solely
+  `UNVERIFIED`-marked, 3 of which are also `lowRisk` — greyed in the lookup
+  table, never raising active alerts; mixed FDA/literature + `UNVERIFIED`
+  rules still alert). Every rule carries its `sources` and a `reviewed_at` date;
   only classes from enabled journal groups are shown.
 - Dose tiers (light / common / strong / danger), 24-hour cumulative dose load,
   and a high-risk guard on the dose form.

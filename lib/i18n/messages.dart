@@ -1050,6 +1050,9 @@ class DrugDetailMessages {
     required this.journalBadge,
     required this.allometricBadge,
     required this.estimatedBadge,
+    required this.estimatedParamSuffix,
+    required this.estimatedParamsNotice,
+    required this.estimatedAllNotice,
     required this.betaTargetUnreachableBadge,
     required this.betaTargetUnreachableNotice,
     required this.halfLifeApparentBadge,
@@ -1094,6 +1097,9 @@ class DrugDetailMessages {
   final String journalBadge;
   final String allometricBadge;
   final String estimatedBadge;
+  final String estimatedParamSuffix;
+  final String Function(String params) estimatedParamsNotice;
+  final String estimatedAllNotice;
   final String betaTargetUnreachableBadge;
   final String betaTargetUnreachableNotice;
   final String halfLifeApparentBadge;

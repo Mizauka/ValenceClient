@@ -45,7 +45,8 @@
 - 分级：轻 / 常用 / 强 / 危险。
 - 给药表单按已登记剂量和 24 小时累计负荷做高危拦截。
 - 具体阈值和判定函数在 `valence_pkpd`，本仓不重复定义。要在本仓展示新档位，先确认引擎已有对应 API。
-- 无分级条目以顶层字段声明原因，引擎解析为 `DrugRecord.tiersNotApplicable` / `tiersStatus`，并以 `tiersUnavailableReason` 暴露：`tiers_not_applicable` 为原因键（如 `inhaled_mac`、`topical_local`、`metabolite_no_dosing`，开放词汇、原样保留）；`tiers_status: "no_verifiable_data"` 表示无可核实分级数据。两者与显式 `dosage_tiers` 并存时显式分级优先；无显式分级时引擎不合成估算分级（`getDosageTiers` 返回 `null`），客户端展示无分级文案。
+- `dosage_tiers` 字段语义（引擎 `DosageTiers`）：`light`/`common`/`strong`/`danger` 为分级阈值；`scope` 为 `single`（单次剂量分级，缺省）或 `daily`（每日总量分级，**不得读作单次量**）；`max_daily` 为参考日上限，`max_single` 为参考单次上限，`danger_single` 为单次危险警戒（`≥` 该值）。客户端分级卡必须同时展示 `scope` 与存在的 `max_single`/`danger_single`，与引擎字段判定对齐。
+- 无分级条目以顶层字段声明原因，引擎解析为 `DrugRecord.tiersNotApplicable` / `tiersStatus`，并以 `tiersUnavailableReason` 暴露：`tiers_not_applicable` 为原因键（如 `inhaled_mac`、`topical_local`、`metabolite_no_dosing`，开放词汇、原样保留）；`tiers_status: "no_verifiable_data"` 表示无可核实分级数据。两者与显式 `dosage_tiers` 并存时显式分级优先；带无分级标记且无显式分级时引擎不合成估算分级（`getDosageTiers` 返回 `null`），客户端展示无分级文案。无标记也无显式分级的记录（如用户自定义药）仍走引擎 curated/类别估算回退并标注估算。
 
 ## §30.6 DDI 配置加载
 
@@ -53,6 +54,57 @@
 - 跨包契约测试继续以 `DdiConfig.fromJson(json, strict: true)` 校验 `valence_drug_data_list` 中的参考 DDI 配置。
 - 解析失败或资源缺失时退化为 `DdiConfig.empty`，UI 显示为空，不让应用崩溃。
 - 界面只展示用户已启用分类/数据集中的类别。
+
+当前参考数据集共 46 个 DDI 类别（`base.json` 34 类 + `journal.json` 12 类，后者全部为 journal-only，须用户 opt-in 启用 journal 数据集后才参与告警）。类别 ID 是契约的一部分：改名/增删必须同步本表，`test/contract/readme_numbers_contract_test.dart` 逐 ID 断言本表与数据集一致。
+
+| 类别 ID | 中文名 | 英文名 | 来源文件 | journal-only |
+| --- | --- | --- | --- | --- |
+| `hrt_endocrine` | HRT / 内分泌激素 | HRT / Endocrine | `base.json` | — |
+| `alcohol` | 酒精 (乙醇) | Alcohol (Ethanol) | `base.json` | — |
+| `alcohol_ghb` | GHB / 巴比妥 / 强镇静催眠药 | GHB / Barbiturates / Strong Sedative-Hypnotics | `base.json` | — |
+| `benzodiazepine` | 苯二氮䓬类 | Benzodiazepines | `base.json` | — |
+| `ssri` | SSRI / 血清素能抗抑郁药 (处方) | SSRIs / Prescription Serotonergic Antidepressants | `base.json` | — |
+| `sedating_antidepressant` | 镇静性 / 三环类抗抑郁药 (SARI / NaSSA / TCA) | Sedating / Tricyclic Antidepressants (SARI / NaSSA / TCA) | `base.json` | — |
+| `maoi` | 单胺氧化酶抑制剂 (MAOI) | MAOIs | `base.json` | — |
+| `caffeine` | 咖啡因 | Caffeine | `base.json` | — |
+| `lithium` | 锂盐 (心境稳定剂) | Lithium | `base.json` | — |
+| `mood_stabilizer_anticonvulsant` | 非酶诱导抗癫痫 / 心境稳定剂 | Non-Enzyme-Inducing Anticonvulsants / Mood Stabilizers | `base.json` | — |
+| `gabapentinoid` | 加巴喷丁类 (α2δ 配体) | Gabapentinoids | `base.json` | — |
+| `sedating_antihistamine` | 镇静性抗组胺药 | Sedating Antihistamines | `base.json` | — |
+| `antipsychotic` | 抗精神病药 (D2 拮抗/部分激动) | Antipsychotics | `base.json` | — |
+| `estrogen` | 雌激素 | Estrogens | `base.json` | — |
+| `lamotrigine` | 拉莫三嗪 | Lamotrigine | `base.json` | — |
+| `valproate` | 丙戊酸类 | Valproate | `base.json` | — |
+| `enzyme_inducing_anticonvulsant` | 强酶诱导剂 (CYP/P-gp, 旧 id 保留) | Strong Enzyme Inducers (CYP/P-gp; legacy id) | `base.json` | — |
+| `z_drug` | Z 药 (唑吡坦/佐匹克隆类) | Z-Drugs (Zolpidem/Zopiclone-like) | `base.json` | — |
+| `snri` | SNRI (5-HT/NE 再摄取抑制剂) | SNRIs | `base.json` | — |
+| `gaba_b_agonist` | GABA-B 激动剂 | GABA-B Agonists | `base.json` | — |
+| `muscle_relaxant` | 中枢性肌松药 | Central Muscle Relaxants | `base.json` | — |
+| `qt_prolonging` | QT 延长药 (非精神科类) | QT-Prolonging Agents | `base.json` | — |
+| `anticholinergic_agent` | 强抗胆碱能药 | Strong Anticholinergics | `base.json` | — |
+| `hypotensive_agent` | 降压 / 交感抑制药 | Hypotensive / Sympatholytic Agents | `base.json` | — |
+| `cyp_inhibitor` | CYP 抑制剂 (强/中) | CYP Inhibitors (Strong/Moderate) | `base.json` | — |
+| `general_anesthetic` | 全身麻醉药 (吸入/静脉) | General Anesthetics (Inhaled/IV) | `base.json` | — |
+| `serotonergic_supplement` | 血清素能补充剂 / 草药 | Serotonergic Supplements / Herbal | `base.json` | — |
+| `opioid_antagonist` | 阿片受体拮抗剂 (逆转剂) | Opioid Antagonists (Reversal Agents) | `base.json` | — |
+| `benzodiazepine_antagonist` | 苯二氮䓬拮抗剂 (逆转剂) | Benzodiazepine Antagonist (Reversal Agent) | `base.json` | — |
+| `serotonin_1a_agonist` | 5-HT1A 部分激动抗焦虑药 | 5-HT1A Partial Agonist Anxiolytics | `base.json` | — |
+| `kava` | 卡瓦 (镇静草药) | Kava (Sedative Herbal) | `base.json` | — |
+| `orexin_antagonist` | 食欲素受体拮抗剂 (安眠) | Orexin Receptor Antagonists | `base.json` | — |
+| `neurosteroid_gaba` | 神经甾体 GABA-A 正变构调节剂 | Neurosteroid GABA-A PAMs | `base.json` | — |
+| `enzyme_inducer_moderate` | 中/弱酶诱导剂 | Moderate/Weak Enzyme Inducers | `base.json` | — |
+| `opioid` | 阿片类 | Opioids | `journal.json` | 是 |
+| `dxm` | 右美沙芬 (DXM) | DXM | `journal.json` | 是 |
+| `dissociative` | 其他解离剂 | Dissociatives | `journal.json` | 是 |
+| `stimulant` | 经典兴奋剂 (苯丙胺/哌甲酯/可卡因类) | Classic Stimulants (Amphetamine/Methylphenidate/Cocaine) | `journal.json` | 是 |
+| `mdma_empathogen` | MDMA / 共情剂 | MDMA / Empathogens | `journal.json` | 是 |
+| `psychedelic` | 致幻剂 | Psychedelics | `journal.json` | 是 |
+| `cannabis` | 大麻类 | Cannabis | `journal.json` | 是 |
+| `tramadol` | 曲马多 | Tramadol | `journal.json` | 是 |
+| `sympathomimetic` | 拟交感 / 儿茶酚胺类 | Sympathomimetics / Catecholamines | `journal.json` | 是 |
+| `nonstimulant_adhd` | 非兴奋 ADHD / NRI·NDRI 药 | Non-Stimulant ADHD Agents (NRI/NDRI) | `journal.json` | 是 |
+| `wakefulness_agent` | 促醒药 (莫达非尼类) | Wakefulness Agents (Modafinil-like) | `journal.json` | 是 |
+| `mild_stimulant` | 弱兴奋 / 黄嘌呤·益智类 | Mild Stimulants / Xanthines & Nootropics | `journal.json` | 是 |
 
 ## §30.7 严重度
 
@@ -66,7 +118,7 @@
 | `unsafe` | 不安全 / 应避免 | 触发高风险告警 |
 | `danger` | 危险 / 禁忌 | 触发最高级危险拦截告警 |
 
-证据降权：仅当规则 `sources` 全部以 `UNVERIFIED` 为前缀时（引擎 `DdiInteraction.unverifiedOnly`）才降权：不改变 `severity`、不删除规则，查询表仍展示（灰色 + 未经核实标注）；但与 `lowRisk` 一样不触发主动弹窗告警，也不进入多药聚合。同时带 FDA/文献来源的混合规则不降权，正常主动告警。当前 245 条中主动告警 233 条，仅查询展示 12 条（6 条 lowRisk + 6 条纯 UNVERIFIED）。
+证据降权：仅当规则 `sources` 全部以 `UNVERIFIED` 为前缀时（引擎 `DdiInteraction.unverifiedOnly`）才降权：不改变 `severity`、不删除规则，查询表仍展示（灰色 + 未经核实标注）；但与 `lowRisk` 一样不触发主动弹窗告警，也不进入多药聚合。同时带 FDA/文献来源的混合规则不降权，正常主动告警。当前 414 条中主动告警 258 条，仅查询展示 156 条（151 条 lowRisk + 8 条纯 UNVERIFIED，其中 3 条同时为 lowRisk）。
 
 颜色与文案分别由 `ddiSeverityColor` / `ddiSeverityLabel` 决定，不要在页面里另写一套映射。
 
@@ -175,3 +227,17 @@
 - 严格模式（`strict: true`）：若声明了 `vd_scaling_mode` 且值不在允许枚举内，或 `log_p` 非数值/超出 `[-6, 12]`，直接抛 `FormatException`。
 - 化验分组扩展：客户端与引擎校准/预测管线支持将 `group_id: "SHBG"`（默认单位 `nmol/L`）作为 E2 HRT 场景下的实测 SHBG 锚点化验记录录入与校准。
 
+
+## §30.13 `estimated_pk` 参数置信度（per-parameter）
+
+`DrugRecord` 可选顶层字段，声明哪些 PK 参数是分类估算值而非有来源依据的实测/文献值：
+
+| 形式 | 类型 | 语义 |
+| --- | --- | --- |
+| 旧格式 | bool | `true` = 全部参数为分类估算；`false`/缺省 = 无估算标记 |
+| per-parameter | object | 键为 `parameters` 中的参数名（如 `half_life`、`ka`、`volume_of_distribution`、`bioavailability`）；值为 `true` 或非 `measured`/`sourced` 的字符串表示该参数为估算，`false`/`measured`/`sourced` 表示有来源依据 |
+
+规则：
+- 两种形式等价地驱动客户端展示：旧格式显示整体估算说明；per-parameter 形式逐参数标注（参数行后缀 + 列明估算参数的置信度说明，四语）。
+- 引擎 `DrugRecord.estimatedPk` 目前只解析旧 bool 形式；客户端从原始药物 JSON 捕获 per-parameter 明细（`lib/state/estimated_pk_detail.dart`）做展示合并，兼容两种格式。引擎补齐 per-parameter 解析后，客户端侧表可退役，展示语义不变。
+- 未在 per-parameter 对象中出现的参数按有来源依据处理；对象为空等同无估算标记。
