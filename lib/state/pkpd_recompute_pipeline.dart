@@ -90,6 +90,7 @@ class PkpdRecomputeRequest {
     required this.labResults,
     required this.calibrationModel,
     required this.weightKg,
+    this.physiology,
     required this.ddiConfig,
     required this.nowH,
     this.dirtyGroups,
@@ -103,6 +104,7 @@ class PkpdRecomputeRequest {
   final List<LabResult> labResults;
   final CalibrationModelType calibrationModel;
   final double weightKg;
+  final UserPhysiology? physiology;
   final DdiConfig ddiConfig;
   final double nowH;
   final Set<String>? dirtyGroups;
@@ -125,6 +127,7 @@ class PkpdRecomputeResponse {
     required this.effectSummaries,
     required this.toleranceStates,
     required this.activeDdiWarnings,
+    this.e2ShbgPrediction,
   });
 
   final int generation;
@@ -139,6 +142,7 @@ class PkpdRecomputeResponse {
   final List<EffectSummary> effectSummaries;
   final List<SubstanceToleranceState> toleranceStates;
   final List<ActiveDdiWarning> activeDdiWarnings;
+  final E2ShbgPrediction? e2ShbgPrediction;
 }
 
 /// Returns only the drugs referenced by [doses] plus any sibling records
@@ -171,12 +175,16 @@ Map<String, DrugRecord> extractActiveDrugsForRecompute(
 }
 
 /// Executes the complete pure-Dart PK simulation, lab calibration, subjective/
-/// maintenance PD effect modeling, tolerance pools, and active DDI evaluation.
+/// maintenance PD effect modeling, tolerance pools, active DDI evaluation, and
+/// E2 HRT dynamic SHBG / Vermeulen free estradiol prediction.
 ///
 /// Shared identically by the synchronous fallback path and the native
 /// persistent background worker isolate so both paths stay bit-for-bit aligned.
 PkpdRecomputeResponse runPkpdRecomputePipeline(PkpdRecomputeRequest req) {
   DrugRecord? resolveDrug(String id) => req.drugsById[id];
+  final effectivePhys = req.physiology != null
+      ? req.physiology!.copyWith(weightKg: req.weightKg)
+      : UserPhysiology.fromWeight(req.weightKg);
 
   final dirtyGroups = req.dirtyGroups;
   final useSelective =
@@ -193,6 +201,7 @@ PkpdRecomputeResponse runPkpdRecomputePipeline(PkpdRecomputeRequest req) {
       doses: req.doses,
       drugsById: req.drugsById,
       weightKg: req.weightKg,
+      physiology: effectivePhys,
       onlyGroupIds: dirtyGroups,
     );
     lastRecomputedGroupCount = dirtyGroups.length;
@@ -225,6 +234,7 @@ PkpdRecomputeResponse runPkpdRecomputePipeline(PkpdRecomputeRequest req) {
       doses: req.doses,
       drugsById: req.drugsById,
       weightKg: req.weightKg,
+      physiology: effectivePhys,
     );
     lastRecomputedGroupCount = simList.length;
     bands = <String, CalibrationBand>{};
@@ -240,8 +250,8 @@ PkpdRecomputeResponse runPkpdRecomputePipeline(PkpdRecomputeRequest req) {
   }
 
   // Build physiologically ratio-clamped [0.25x, 4.0x] calibrated PK outputs for
-  // downstream PD effect curves, receptor tolerance ODE, and DDI clearance tails
-  // while keeping rawResults uncalibrated for PK chart baseline comparison.
+  // downstream PD effect curves, receptor tolerance ODE, E2 SHBG prediction,
+  // and DDI clearance tails while keeping rawResults uncalibrated for baseline.
   final pdPkResults = applyCalibrationsToSimulationOutputs(simList, bands);
   final calibratedGroupIds = <String>{};
   for (final s in simList) {
@@ -306,6 +316,7 @@ PkpdRecomputeResponse runPkpdRecomputePipeline(PkpdRecomputeRequest req) {
     resolveDrug,
     pkResults: pdPkResults,
     weightKg: req.weightKg,
+    physiology: effectivePhys,
   );
   final toleranceStates = computeToleranceStates(
     doses: req.doses,
@@ -314,6 +325,7 @@ PkpdRecomputeResponse runPkpdRecomputePipeline(PkpdRecomputeRequest req) {
     pkResults: pdPkResults,
     effectSeries: rawEffList,
     weightKg: req.weightKg,
+    physiology: effectivePhys,
   );
   final effList = applyToleranceToEffectSeries(rawEffList, toleranceStates);
   final tolById = <String, SubstanceToleranceState>{
@@ -401,8 +413,29 @@ PkpdRecomputeResponse runPkpdRecomputePipeline(PkpdRecomputeRequest req) {
     config: req.ddiConfig,
     nowH: nowH,
     weightKg: req.weightKg,
+    physiology: effectivePhys,
     pkResults: pdPkResults,
   );
+
+  SimulationOutput? e2Sim;
+  SimulationOutput? tSim;
+  for (final s in pdPkResults) {
+    final g = s.groupId.trim().toUpperCase();
+    if (g == 'E2') e2Sim = s;
+    if (g == 'T') tSim = s;
+  }
+  final e2ShbgPrediction = e2Sim == null
+      ? null
+      : predictE2HrtShbg(
+          doses: req.doses,
+          drugsById: req.drugsById,
+          e2Simulation: e2Sim,
+          tSimulation: tSim,
+          physiology: effectivePhys,
+          labResults: req.labResults,
+          nowH: nowH,
+          isE2Calibrated: calibratedGroupIds.contains('e2'),
+        );
 
   return PkpdRecomputeResponse(
     generation: req.generation,
@@ -417,5 +450,6 @@ PkpdRecomputeResponse runPkpdRecomputePipeline(PkpdRecomputeRequest req) {
     effectSummaries: effectSummaries,
     toleranceStates: toleranceStates,
     activeDdiWarnings: activeDdiWarnings,
+    e2ShbgPrediction: e2ShbgPrediction,
   );
 }

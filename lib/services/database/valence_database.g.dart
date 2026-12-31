@@ -51,12 +51,73 @@ class $DbUserProfilesTable extends DbUserProfiles
     type: DriftSqlType.int,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _heightCmMeta = const VerificationMeta(
+    'heightCm',
+  );
+  @override
+  late final GeneratedColumn<double> heightCm = GeneratedColumn<double>(
+    'height_cm',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _bodyFatPercentMeta = const VerificationMeta(
+    'bodyFatPercent',
+  );
+  @override
+  late final GeneratedColumn<double> bodyFatPercent = GeneratedColumn<double>(
+    'body_fat_percent',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _albuminGLMeta = const VerificationMeta(
+    'albuminGL',
+  );
+  @override
+  late final GeneratedColumn<double> albuminGL = GeneratedColumn<double>(
+    'albumin_g_l',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _baselineShbgNmolLMeta = const VerificationMeta(
+    'baselineShbgNmolL',
+  );
+  @override
+  late final GeneratedColumn<double> baselineShbgNmolL =
+      GeneratedColumn<double>(
+        'baseline_shbg_nmol_l',
+        aliasedName,
+        true,
+        type: DriftSqlType.double,
+        requiredDuringInsert: false,
+      );
+  static const VerificationMeta _physiologyExtrasJsonMeta =
+      const VerificationMeta('physiologyExtrasJson');
+  @override
+  late final GeneratedColumn<String> physiologyExtrasJson =
+      GeneratedColumn<String>(
+        'physiology_extras_json',
+        aliasedName,
+        true,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+      );
   @override
   List<GeneratedColumn> get $columns => [
     id,
     weightKg,
     calibrationModel,
     updatedAtMs,
+    heightCm,
+    bodyFatPercent,
+    albuminGL,
+    baselineShbgNmolL,
+    physiologyExtrasJson,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -103,6 +164,45 @@ class $DbUserProfilesTable extends DbUserProfiles
     } else if (isInserting) {
       context.missing(_updatedAtMsMeta);
     }
+    if (data.containsKey('height_cm')) {
+      context.handle(
+        _heightCmMeta,
+        heightCm.isAcceptableOrUnknown(data['height_cm']!, _heightCmMeta),
+      );
+    }
+    if (data.containsKey('body_fat_percent')) {
+      context.handle(
+        _bodyFatPercentMeta,
+        bodyFatPercent.isAcceptableOrUnknown(
+          data['body_fat_percent']!,
+          _bodyFatPercentMeta,
+        ),
+      );
+    }
+    if (data.containsKey('albumin_g_l')) {
+      context.handle(
+        _albuminGLMeta,
+        albuminGL.isAcceptableOrUnknown(data['albumin_g_l']!, _albuminGLMeta),
+      );
+    }
+    if (data.containsKey('baseline_shbg_nmol_l')) {
+      context.handle(
+        _baselineShbgNmolLMeta,
+        baselineShbgNmolL.isAcceptableOrUnknown(
+          data['baseline_shbg_nmol_l']!,
+          _baselineShbgNmolLMeta,
+        ),
+      );
+    }
+    if (data.containsKey('physiology_extras_json')) {
+      context.handle(
+        _physiologyExtrasJsonMeta,
+        physiologyExtrasJson.isAcceptableOrUnknown(
+          data['physiology_extras_json']!,
+          _physiologyExtrasJsonMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -128,6 +228,26 @@ class $DbUserProfilesTable extends DbUserProfiles
         DriftSqlType.int,
         data['${effectivePrefix}updated_at_ms'],
       )!,
+      heightCm: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}height_cm'],
+      ),
+      bodyFatPercent: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}body_fat_percent'],
+      ),
+      albuminGL: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}albumin_g_l'],
+      ),
+      baselineShbgNmolL: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}baseline_shbg_nmol_l'],
+      ),
+      physiologyExtrasJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}physiology_extras_json'],
+      ),
     );
   }
 
@@ -143,11 +263,21 @@ class DbUserProfileRow extends DataClass
   final double weightKg;
   final String calibrationModel;
   final int updatedAtMs;
+  final double? heightCm;
+  final double? bodyFatPercent;
+  final double? albuminGL;
+  final double? baselineShbgNmolL;
+  final String? physiologyExtrasJson;
   const DbUserProfileRow({
     required this.id,
     required this.weightKg,
     required this.calibrationModel,
     required this.updatedAtMs,
+    this.heightCm,
+    this.bodyFatPercent,
+    this.albuminGL,
+    this.baselineShbgNmolL,
+    this.physiologyExtrasJson,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -156,6 +286,21 @@ class DbUserProfileRow extends DataClass
     map['weight_kg'] = Variable<double>(weightKg);
     map['calibration_model'] = Variable<String>(calibrationModel);
     map['updated_at_ms'] = Variable<int>(updatedAtMs);
+    if (!nullToAbsent || heightCm != null) {
+      map['height_cm'] = Variable<double>(heightCm);
+    }
+    if (!nullToAbsent || bodyFatPercent != null) {
+      map['body_fat_percent'] = Variable<double>(bodyFatPercent);
+    }
+    if (!nullToAbsent || albuminGL != null) {
+      map['albumin_g_l'] = Variable<double>(albuminGL);
+    }
+    if (!nullToAbsent || baselineShbgNmolL != null) {
+      map['baseline_shbg_nmol_l'] = Variable<double>(baselineShbgNmolL);
+    }
+    if (!nullToAbsent || physiologyExtrasJson != null) {
+      map['physiology_extras_json'] = Variable<String>(physiologyExtrasJson);
+    }
     return map;
   }
 
@@ -165,6 +310,21 @@ class DbUserProfileRow extends DataClass
       weightKg: Value(weightKg),
       calibrationModel: Value(calibrationModel),
       updatedAtMs: Value(updatedAtMs),
+      heightCm: heightCm == null && nullToAbsent
+          ? const Value.absent()
+          : Value(heightCm),
+      bodyFatPercent: bodyFatPercent == null && nullToAbsent
+          ? const Value.absent()
+          : Value(bodyFatPercent),
+      albuminGL: albuminGL == null && nullToAbsent
+          ? const Value.absent()
+          : Value(albuminGL),
+      baselineShbgNmolL: baselineShbgNmolL == null && nullToAbsent
+          ? const Value.absent()
+          : Value(baselineShbgNmolL),
+      physiologyExtrasJson: physiologyExtrasJson == null && nullToAbsent
+          ? const Value.absent()
+          : Value(physiologyExtrasJson),
     );
   }
 
@@ -178,6 +338,15 @@ class DbUserProfileRow extends DataClass
       weightKg: serializer.fromJson<double>(json['weightKg']),
       calibrationModel: serializer.fromJson<String>(json['calibrationModel']),
       updatedAtMs: serializer.fromJson<int>(json['updatedAtMs']),
+      heightCm: serializer.fromJson<double?>(json['heightCm']),
+      bodyFatPercent: serializer.fromJson<double?>(json['bodyFatPercent']),
+      albuminGL: serializer.fromJson<double?>(json['albuminGL']),
+      baselineShbgNmolL: serializer.fromJson<double?>(
+        json['baselineShbgNmolL'],
+      ),
+      physiologyExtrasJson: serializer.fromJson<String?>(
+        json['physiologyExtrasJson'],
+      ),
     );
   }
   @override
@@ -188,6 +357,11 @@ class DbUserProfileRow extends DataClass
       'weightKg': serializer.toJson<double>(weightKg),
       'calibrationModel': serializer.toJson<String>(calibrationModel),
       'updatedAtMs': serializer.toJson<int>(updatedAtMs),
+      'heightCm': serializer.toJson<double?>(heightCm),
+      'bodyFatPercent': serializer.toJson<double?>(bodyFatPercent),
+      'albuminGL': serializer.toJson<double?>(albuminGL),
+      'baselineShbgNmolL': serializer.toJson<double?>(baselineShbgNmolL),
+      'physiologyExtrasJson': serializer.toJson<String?>(physiologyExtrasJson),
     };
   }
 
@@ -196,11 +370,27 @@ class DbUserProfileRow extends DataClass
     double? weightKg,
     String? calibrationModel,
     int? updatedAtMs,
+    Value<double?> heightCm = const Value.absent(),
+    Value<double?> bodyFatPercent = const Value.absent(),
+    Value<double?> albuminGL = const Value.absent(),
+    Value<double?> baselineShbgNmolL = const Value.absent(),
+    Value<String?> physiologyExtrasJson = const Value.absent(),
   }) => DbUserProfileRow(
     id: id ?? this.id,
     weightKg: weightKg ?? this.weightKg,
     calibrationModel: calibrationModel ?? this.calibrationModel,
     updatedAtMs: updatedAtMs ?? this.updatedAtMs,
+    heightCm: heightCm.present ? heightCm.value : this.heightCm,
+    bodyFatPercent: bodyFatPercent.present
+        ? bodyFatPercent.value
+        : this.bodyFatPercent,
+    albuminGL: albuminGL.present ? albuminGL.value : this.albuminGL,
+    baselineShbgNmolL: baselineShbgNmolL.present
+        ? baselineShbgNmolL.value
+        : this.baselineShbgNmolL,
+    physiologyExtrasJson: physiologyExtrasJson.present
+        ? physiologyExtrasJson.value
+        : this.physiologyExtrasJson,
   );
   DbUserProfileRow copyWithCompanion(DbUserProfilesCompanion data) {
     return DbUserProfileRow(
@@ -212,6 +402,17 @@ class DbUserProfileRow extends DataClass
       updatedAtMs: data.updatedAtMs.present
           ? data.updatedAtMs.value
           : this.updatedAtMs,
+      heightCm: data.heightCm.present ? data.heightCm.value : this.heightCm,
+      bodyFatPercent: data.bodyFatPercent.present
+          ? data.bodyFatPercent.value
+          : this.bodyFatPercent,
+      albuminGL: data.albuminGL.present ? data.albuminGL.value : this.albuminGL,
+      baselineShbgNmolL: data.baselineShbgNmolL.present
+          ? data.baselineShbgNmolL.value
+          : this.baselineShbgNmolL,
+      physiologyExtrasJson: data.physiologyExtrasJson.present
+          ? data.physiologyExtrasJson.value
+          : this.physiologyExtrasJson,
     );
   }
 
@@ -221,13 +422,28 @@ class DbUserProfileRow extends DataClass
           ..write('id: $id, ')
           ..write('weightKg: $weightKg, ')
           ..write('calibrationModel: $calibrationModel, ')
-          ..write('updatedAtMs: $updatedAtMs')
+          ..write('updatedAtMs: $updatedAtMs, ')
+          ..write('heightCm: $heightCm, ')
+          ..write('bodyFatPercent: $bodyFatPercent, ')
+          ..write('albuminGL: $albuminGL, ')
+          ..write('baselineShbgNmolL: $baselineShbgNmolL, ')
+          ..write('physiologyExtrasJson: $physiologyExtrasJson')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(id, weightKg, calibrationModel, updatedAtMs);
+  int get hashCode => Object.hash(
+    id,
+    weightKg,
+    calibrationModel,
+    updatedAtMs,
+    heightCm,
+    bodyFatPercent,
+    albuminGL,
+    baselineShbgNmolL,
+    physiologyExtrasJson,
+  );
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -235,7 +451,12 @@ class DbUserProfileRow extends DataClass
           other.id == this.id &&
           other.weightKg == this.weightKg &&
           other.calibrationModel == this.calibrationModel &&
-          other.updatedAtMs == this.updatedAtMs);
+          other.updatedAtMs == this.updatedAtMs &&
+          other.heightCm == this.heightCm &&
+          other.bodyFatPercent == this.bodyFatPercent &&
+          other.albuminGL == this.albuminGL &&
+          other.baselineShbgNmolL == this.baselineShbgNmolL &&
+          other.physiologyExtrasJson == this.physiologyExtrasJson);
 }
 
 class DbUserProfilesCompanion extends UpdateCompanion<DbUserProfileRow> {
@@ -243,17 +464,32 @@ class DbUserProfilesCompanion extends UpdateCompanion<DbUserProfileRow> {
   final Value<double> weightKg;
   final Value<String> calibrationModel;
   final Value<int> updatedAtMs;
+  final Value<double?> heightCm;
+  final Value<double?> bodyFatPercent;
+  final Value<double?> albuminGL;
+  final Value<double?> baselineShbgNmolL;
+  final Value<String?> physiologyExtrasJson;
   const DbUserProfilesCompanion({
     this.id = const Value.absent(),
     this.weightKg = const Value.absent(),
     this.calibrationModel = const Value.absent(),
     this.updatedAtMs = const Value.absent(),
+    this.heightCm = const Value.absent(),
+    this.bodyFatPercent = const Value.absent(),
+    this.albuminGL = const Value.absent(),
+    this.baselineShbgNmolL = const Value.absent(),
+    this.physiologyExtrasJson = const Value.absent(),
   });
   DbUserProfilesCompanion.insert({
     this.id = const Value.absent(),
     required double weightKg,
     required String calibrationModel,
     required int updatedAtMs,
+    this.heightCm = const Value.absent(),
+    this.bodyFatPercent = const Value.absent(),
+    this.albuminGL = const Value.absent(),
+    this.baselineShbgNmolL = const Value.absent(),
+    this.physiologyExtrasJson = const Value.absent(),
   }) : weightKg = Value(weightKg),
        calibrationModel = Value(calibrationModel),
        updatedAtMs = Value(updatedAtMs);
@@ -262,12 +498,23 @@ class DbUserProfilesCompanion extends UpdateCompanion<DbUserProfileRow> {
     Expression<double>? weightKg,
     Expression<String>? calibrationModel,
     Expression<int>? updatedAtMs,
+    Expression<double>? heightCm,
+    Expression<double>? bodyFatPercent,
+    Expression<double>? albuminGL,
+    Expression<double>? baselineShbgNmolL,
+    Expression<String>? physiologyExtrasJson,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
       if (weightKg != null) 'weight_kg': weightKg,
       if (calibrationModel != null) 'calibration_model': calibrationModel,
       if (updatedAtMs != null) 'updated_at_ms': updatedAtMs,
+      if (heightCm != null) 'height_cm': heightCm,
+      if (bodyFatPercent != null) 'body_fat_percent': bodyFatPercent,
+      if (albuminGL != null) 'albumin_g_l': albuminGL,
+      if (baselineShbgNmolL != null) 'baseline_shbg_nmol_l': baselineShbgNmolL,
+      if (physiologyExtrasJson != null)
+        'physiology_extras_json': physiologyExtrasJson,
     });
   }
 
@@ -276,12 +523,22 @@ class DbUserProfilesCompanion extends UpdateCompanion<DbUserProfileRow> {
     Value<double>? weightKg,
     Value<String>? calibrationModel,
     Value<int>? updatedAtMs,
+    Value<double?>? heightCm,
+    Value<double?>? bodyFatPercent,
+    Value<double?>? albuminGL,
+    Value<double?>? baselineShbgNmolL,
+    Value<String?>? physiologyExtrasJson,
   }) {
     return DbUserProfilesCompanion(
       id: id ?? this.id,
       weightKg: weightKg ?? this.weightKg,
       calibrationModel: calibrationModel ?? this.calibrationModel,
       updatedAtMs: updatedAtMs ?? this.updatedAtMs,
+      heightCm: heightCm ?? this.heightCm,
+      bodyFatPercent: bodyFatPercent ?? this.bodyFatPercent,
+      albuminGL: albuminGL ?? this.albuminGL,
+      baselineShbgNmolL: baselineShbgNmolL ?? this.baselineShbgNmolL,
+      physiologyExtrasJson: physiologyExtrasJson ?? this.physiologyExtrasJson,
     );
   }
 
@@ -300,6 +557,23 @@ class DbUserProfilesCompanion extends UpdateCompanion<DbUserProfileRow> {
     if (updatedAtMs.present) {
       map['updated_at_ms'] = Variable<int>(updatedAtMs.value);
     }
+    if (heightCm.present) {
+      map['height_cm'] = Variable<double>(heightCm.value);
+    }
+    if (bodyFatPercent.present) {
+      map['body_fat_percent'] = Variable<double>(bodyFatPercent.value);
+    }
+    if (albuminGL.present) {
+      map['albumin_g_l'] = Variable<double>(albuminGL.value);
+    }
+    if (baselineShbgNmolL.present) {
+      map['baseline_shbg_nmol_l'] = Variable<double>(baselineShbgNmolL.value);
+    }
+    if (physiologyExtrasJson.present) {
+      map['physiology_extras_json'] = Variable<String>(
+        physiologyExtrasJson.value,
+      );
+    }
     return map;
   }
 
@@ -309,7 +583,12 @@ class DbUserProfilesCompanion extends UpdateCompanion<DbUserProfileRow> {
           ..write('id: $id, ')
           ..write('weightKg: $weightKg, ')
           ..write('calibrationModel: $calibrationModel, ')
-          ..write('updatedAtMs: $updatedAtMs')
+          ..write('updatedAtMs: $updatedAtMs, ')
+          ..write('heightCm: $heightCm, ')
+          ..write('bodyFatPercent: $bodyFatPercent, ')
+          ..write('albuminGL: $albuminGL, ')
+          ..write('baselineShbgNmolL: $baselineShbgNmolL, ')
+          ..write('physiologyExtrasJson: $physiologyExtrasJson')
           ..write(')'))
         .toString();
   }
@@ -4763,6 +5042,11 @@ typedef $$DbUserProfilesTableCreateCompanionBuilder =
       required double weightKg,
       required String calibrationModel,
       required int updatedAtMs,
+      Value<double?> heightCm,
+      Value<double?> bodyFatPercent,
+      Value<double?> albuminGL,
+      Value<double?> baselineShbgNmolL,
+      Value<String?> physiologyExtrasJson,
     });
 typedef $$DbUserProfilesTableUpdateCompanionBuilder =
     DbUserProfilesCompanion Function({
@@ -4770,6 +5054,11 @@ typedef $$DbUserProfilesTableUpdateCompanionBuilder =
       Value<double> weightKg,
       Value<String> calibrationModel,
       Value<int> updatedAtMs,
+      Value<double?> heightCm,
+      Value<double?> bodyFatPercent,
+      Value<double?> albuminGL,
+      Value<double?> baselineShbgNmolL,
+      Value<String?> physiologyExtrasJson,
     });
 
 class $$DbUserProfilesTableFilterComposer
@@ -4798,6 +5087,31 @@ class $$DbUserProfilesTableFilterComposer
 
   ColumnFilters<int> get updatedAtMs => $composableBuilder(
     column: $table.updatedAtMs,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get heightCm => $composableBuilder(
+    column: $table.heightCm,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get bodyFatPercent => $composableBuilder(
+    column: $table.bodyFatPercent,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get albuminGL => $composableBuilder(
+    column: $table.albuminGL,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get baselineShbgNmolL => $composableBuilder(
+    column: $table.baselineShbgNmolL,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get physiologyExtrasJson => $composableBuilder(
+    column: $table.physiologyExtrasJson,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -4830,6 +5144,31 @@ class $$DbUserProfilesTableOrderingComposer
     column: $table.updatedAtMs,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<double> get heightCm => $composableBuilder(
+    column: $table.heightCm,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get bodyFatPercent => $composableBuilder(
+    column: $table.bodyFatPercent,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get albuminGL => $composableBuilder(
+    column: $table.albuminGL,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get baselineShbgNmolL => $composableBuilder(
+    column: $table.baselineShbgNmolL,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get physiologyExtrasJson => $composableBuilder(
+    column: $table.physiologyExtrasJson,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$DbUserProfilesTableAnnotationComposer
@@ -4854,6 +5193,27 @@ class $$DbUserProfilesTableAnnotationComposer
 
   GeneratedColumn<int> get updatedAtMs => $composableBuilder(
     column: $table.updatedAtMs,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<double> get heightCm =>
+      $composableBuilder(column: $table.heightCm, builder: (column) => column);
+
+  GeneratedColumn<double> get bodyFatPercent => $composableBuilder(
+    column: $table.bodyFatPercent,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<double> get albuminGL =>
+      $composableBuilder(column: $table.albuminGL, builder: (column) => column);
+
+  GeneratedColumn<double> get baselineShbgNmolL => $composableBuilder(
+    column: $table.baselineShbgNmolL,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get physiologyExtrasJson => $composableBuilder(
+    column: $table.physiologyExtrasJson,
     builder: (column) => column,
   );
 }
@@ -4899,11 +5259,21 @@ class $$DbUserProfilesTableTableManager
                 Value<double> weightKg = const Value.absent(),
                 Value<String> calibrationModel = const Value.absent(),
                 Value<int> updatedAtMs = const Value.absent(),
+                Value<double?> heightCm = const Value.absent(),
+                Value<double?> bodyFatPercent = const Value.absent(),
+                Value<double?> albuminGL = const Value.absent(),
+                Value<double?> baselineShbgNmolL = const Value.absent(),
+                Value<String?> physiologyExtrasJson = const Value.absent(),
               }) => DbUserProfilesCompanion(
                 id: id,
                 weightKg: weightKg,
                 calibrationModel: calibrationModel,
                 updatedAtMs: updatedAtMs,
+                heightCm: heightCm,
+                bodyFatPercent: bodyFatPercent,
+                albuminGL: albuminGL,
+                baselineShbgNmolL: baselineShbgNmolL,
+                physiologyExtrasJson: physiologyExtrasJson,
               ),
           createCompanionCallback:
               ({
@@ -4911,11 +5281,21 @@ class $$DbUserProfilesTableTableManager
                 required double weightKg,
                 required String calibrationModel,
                 required int updatedAtMs,
+                Value<double?> heightCm = const Value.absent(),
+                Value<double?> bodyFatPercent = const Value.absent(),
+                Value<double?> albuminGL = const Value.absent(),
+                Value<double?> baselineShbgNmolL = const Value.absent(),
+                Value<String?> physiologyExtrasJson = const Value.absent(),
               }) => DbUserProfilesCompanion.insert(
                 id: id,
                 weightKg: weightKg,
                 calibrationModel: calibrationModel,
                 updatedAtMs: updatedAtMs,
+                heightCm: heightCm,
+                bodyFatPercent: bodyFatPercent,
+                albuminGL: albuminGL,
+                baselineShbgNmolL: baselineShbgNmolL,
+                physiologyExtrasJson: physiologyExtrasJson,
               ),
           withReferenceMapper: (p0) => p0
               .map(

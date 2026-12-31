@@ -23,6 +23,7 @@ import '../widgets/disclaimer_dialogs.dart';
 import '../widgets/emergency_help_sheet.dart';
 import '../widgets/flat_ui.dart';
 import '../widgets/journal_library_settings.dart';
+import '../widgets/physiology_settings_section.dart';
 import '../widgets/vault_security_section.dart';
 
 class SettingsPanel extends StatefulWidget {
@@ -40,9 +41,7 @@ class SettingsPanel extends StatefulWidget {
 }
 
 class _SettingsPanelState extends State<SettingsPanel> {
-  late TextEditingController _weightCtrl;
   bool _confirmClearAll = false;
-  double _lastEngineWeight = -1;
   final PlatformBridge _bridge = PlatformBridge.instance;
   String? _folderName;
   bool _folderGranted = false;
@@ -55,26 +54,8 @@ class _SettingsPanelState extends State<SettingsPanel> {
   @override
   void initState() {
     super.initState();
-    _weightCtrl = TextEditingController(text: '60');
     _folderName = _bridge.savedFolderName;
     _folderGranted = _bridge.folderPermissionGranted;
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    final ctrl = ValenceScope.of(context);
-    final w = ctrl.engine.weight;
-    if ((w - _lastEngineWeight).abs() > 1e-6) {
-      _lastEngineWeight = w;
-      _weightCtrl.text = w == w.roundToDouble() ? '${w.round()}' : '$w';
-    }
-  }
-
-  @override
-  void dispose() {
-    _weightCtrl.dispose();
-    super.dispose();
   }
 
   @override
@@ -95,16 +76,6 @@ class _SettingsPanelState extends State<SettingsPanel> {
         final msg = ctrl.messages;
         final sMsg = msg.settings;
         final loc = ctrl.locale.locale;
-        final wNow = ctrl.engine.weight;
-        if ((wNow - _lastEngineWeight).abs() > 1e-6) {
-          _lastEngineWeight = wNow;
-          final txt = wNow == wNow.roundToDouble()
-              ? '${wNow.round()}'
-              : '$wNow';
-          if (_weightCtrl.text != txt) {
-            _weightCtrl.text = txt;
-          }
-        }
 
         return Container(
           color: widget.inPushPage ? t.bgBase : t.bgSurface,
@@ -125,32 +96,12 @@ class _SettingsPanelState extends State<SettingsPanel> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      // Weight (kg)
+                      // Body Composition & Physiology (weight, height/BMI, body fat %, hormone baselines)
                       _SettingSection(
                         first: true,
                         defaultOpen: true,
-                        label: sMsg.weightLabel,
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: VlInput(
-                                controller: _weightCtrl,
-                                keyboardType:
-                                    const TextInputType.numberWithOptions(
-                                      decimal: true,
-                                    ),
-                                onSubmitted: (_) => _saveWeight(ctrl),
-                              ),
-                            ),
-                            const SizedBox(width: 6),
-                            VlButton(
-                              variant: VlButtonVariant.primary,
-                              shape: VlButtonShape.morph,
-                              onPressed: () => _saveWeight(ctrl),
-                              child: Text(sMsg.weightSave),
-                            ),
-                          ],
-                        ),
+                        label: msg.physiologyShbg.sectionTitle,
+                        child: PhysiologySettingsSection(ctrl: ctrl),
                       ),
 
                       // Appearance: language, mode, accent pairing and presets
@@ -1004,19 +955,6 @@ class _SettingsPanelState extends State<SettingsPanel> {
       ok ? tr.notifTestSent : tr.notifTestFailed,
       tone: ok ? VlToastTone.success : VlToastTone.warning,
     );
-  }
-
-  Future<void> _saveWeight(ValenceAppController ctrl) async {
-    final tr = ctrl.messages.settings.toasts;
-    final v = double.tryParse(_weightCtrl.text.trim());
-    if (v != null && v.isFinite && v >= 10 && v <= 400) {
-      await ctrl.engine.setWeight(v);
-      ctrl.toast.show(tr.weightUpdated(v), tone: VlToastTone.success);
-    } else {
-      final cur = ctrl.engine.weight;
-      _weightCtrl.text = cur == cur.roundToDouble() ? '${cur.round()}' : '$cur';
-      ctrl.toast.show(tr.weightInvalid, tone: VlToastTone.error);
-    }
   }
 
   Future<void> _doExport(

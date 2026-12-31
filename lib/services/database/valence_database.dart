@@ -11,6 +11,11 @@ class DbUserProfiles extends Table {
   RealColumn get weightKg => real()();
   TextColumn get calibrationModel => text()();
   IntColumn get updatedAtMs => integer()();
+  RealColumn get heightCm => real().nullable()();
+  RealColumn get bodyFatPercent => real().nullable()();
+  RealColumn get albuminGL => real().nullable()();
+  RealColumn get baselineShbgNmolL => real().nullable()();
+  TextColumn get physiologyExtrasJson => text().nullable()();
 
   @override
   Set<Column<Object>> get primaryKey => {id};
@@ -232,7 +237,7 @@ class ValenceDatabase extends _$ValenceDatabase {
   static const String kvPendingLibraryRestores = 'pending_library_restores_v1';
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -242,6 +247,16 @@ class ValenceDatabase extends _$ValenceDatabase {
     onUpgrade: (m, from, to) async {
       if (from < 2) {
         await m.createTable(dbDrugLibraries);
+      }
+      if (from < 3) {
+        await m.addColumn(dbUserProfiles, dbUserProfiles.heightCm);
+        await m.addColumn(dbUserProfiles, dbUserProfiles.bodyFatPercent);
+        await m.addColumn(dbUserProfiles, dbUserProfiles.albuminGL);
+        await m.addColumn(dbUserProfiles, dbUserProfiles.baselineShbgNmolL);
+        await m.addColumn(
+          dbUserProfiles,
+          dbUserProfiles.physiologyExtrasJson,
+        );
       }
     },
   );
@@ -264,6 +279,11 @@ class ValenceDatabase extends _$ValenceDatabase {
   Future<void> saveUserProfile({
     required double weightKg,
     required String calibrationModel,
+    double? heightCm,
+    double? bodyFatPercent,
+    double? albuminGL,
+    double? baselineShbgNmolL,
+    String? physiologyExtrasJson,
   }) {
     return into(dbUserProfiles).insertOnConflictUpdate(
       DbUserProfilesCompanion(
@@ -271,6 +291,11 @@ class ValenceDatabase extends _$ValenceDatabase {
         weightKg: Value(weightKg),
         calibrationModel: Value(calibrationModel),
         updatedAtMs: Value(DateTime.now().millisecondsSinceEpoch),
+        heightCm: Value(heightCm),
+        bodyFatPercent: Value(bodyFatPercent),
+        albuminGL: Value(albuminGL),
+        baselineShbgNmolL: Value(baselineShbgNmolL),
+        physiologyExtrasJson: Value(physiologyExtrasJson),
       ),
     );
   }

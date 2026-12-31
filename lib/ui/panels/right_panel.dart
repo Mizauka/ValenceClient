@@ -9,6 +9,7 @@ import '../../state/date_time_utils.dart';
 import '../../state/engine_store.dart';
 import '../../state/workbench_store.dart';
 import '../views/dose_route_extras_fields.dart';
+import '../widgets/e2_shbg_prediction_card.dart';
 import '../widgets/flat_ui.dart';
 
 const List<String> kLabUnits = [
@@ -38,6 +39,7 @@ class LabGroupOption {
 
 const Map<String, ({String zh, String en, String unit})> _kDefaultGroupMeta = {
   'E2': (zh: '雌二醇 (E2)', en: 'Estradiol (E2)', unit: 'pg/mL'),
+  'SHBG': (zh: '性激素结合球蛋白 (SHBG)', en: 'SHBG', unit: 'nmol/L'),
   'T': (zh: '睾酮 (T)', en: 'Testosterone (T)', unit: 'ng/dL'),
   'CPA': (zh: '醋酸环丙孕酮 (CPA)', en: 'Cyproterone Acetate (CPA)', unit: 'ng/mL'),
   'BICA': (zh: '比卡鲁胺 (BICA)', en: 'Bicalutamide (BICA)', unit: 'ng/mL'),
@@ -515,6 +517,14 @@ class _RightPanelState extends State<RightPanel> {
                 ],
               ),
             ),
+          ),
+        ],
+        if (ctrl.engine.e2ShbgPrediction != null) ...[
+          const SizedBox(height: 12),
+          E2ShbgPredictionCard(
+            prediction: ctrl.engine.e2ShbgPrediction!,
+            messages: ctrl.messages.physiologyShbg,
+            compact: true,
           ),
         ],
         const SizedBox(height: 16),

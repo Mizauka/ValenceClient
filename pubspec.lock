@@ -936,11 +936,11 @@ packages:
     dependency: "direct main"
     description:
       path: "."
-      ref: "v0.3.0-alpha.2"
-      resolved-ref: "3808c1b3a0c2653b235f477752f8980aef980089"
+      ref: "v0.3.0-alpha.3"
+      resolved-ref: "2488db9e9e6c955fe0b307d37c697deeae8cc08f"
       url: "https://github.com/Mizauka/ValencePKPD.git"
     source: git
-    version: "0.3.0-alpha.2"
+    version: "0.3.0-alpha.3"
   vector_math:
     dependency: transitive
     description:

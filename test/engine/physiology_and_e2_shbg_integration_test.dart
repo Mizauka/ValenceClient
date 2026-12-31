@@ -1,0 +1,397 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:path/path.dart' as p;
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sqlite3/sqlite3.dart' as sq;
+import 'package:valance_ui/valance_ui.dart';
+import 'package:valence_app/engine/index.dart';
+import 'package:valence_app/i18n/i18n.dart';
+import 'package:valence_app/services/database/database_connection_io.dart';
+import 'package:valence_app/services/database/sqlite_encryption.dart';
+import 'package:valence_app/services/database/valence_database.dart';
+import 'package:valence_app/state/app_scope.dart';
+import 'package:valence_app/state/engine_store.dart';
+import 'package:valence_app/ui/panels/right_panel.dart';
+import 'package:valence_app/ui/widgets/e2_shbg_prediction_card.dart';
+import 'package:valence_app/ui/widgets/physiology_settings_section.dart';
+
+import '../support/drug_data_test_loader.dart';
+
+List<dynamic> _loadHrtAndAlcoholPresets() => [
+  ...loadDrugDataListSync(ValenceDrugAssets.hrtDrugs),
+  ...loadDrugDataListSync(ValenceDrugAssets.journalCommon),
+];
+
+void main() {
+  group('Body-composition physiology persistence, DB v2->v3 migration & §20.11 backup', () {
+    test(
+      'migrates encrypted Drift database from schema v2 to v3 preserving user profile and persisting physiology',
+      () async {
+        final tempDir = await Directory.systemTemp.createTemp(
+          'valence_v2_to_v3_test_',
+        );
+        addTearDown(() async {
+          if (tempDir.existsSync()) {
+            await tempDir.delete(recursive: true);
+          }
+        });
+
+        final dbFile = File(p.join(tempDir.path, 'vault_v2.db'));
+        const hexKey =
+            '11223344556677889900aabbccddeeff11223344556677889900aabbccddeeff';
+
+        // 1. Create full DB tables, then downgrade db_user_profiles + user_version
+        //    to exact v2 schema (4 columns only) with an existing user row.
+        final initDb = ValenceDatabase(
+          openEncryptedFileDatabaseSync(dbFile, hexKey),
+        );
+        await initDb.loadUserProfile();
+        await initDb.close();
+
+        final rawDb = sq.sqlite3.open(dbFile.path);
+        SqliteEncryption.configureEncryptedDatabase(
+          rawDb,
+          hexKey,
+          enableWal: false,
+        );
+        rawDb.execute('''
+          DROP TABLE db_user_profiles;
+          CREATE TABLE db_user_profiles (
+            id INTEGER NOT NULL PRIMARY KEY,
+            weight_kg REAL NOT NULL,
+            calibration_model TEXT NOT NULL,
+            updated_at_ms INTEGER NOT NULL
+          );
+          INSERT INTO db_user_profiles (id, weight_kg, calibration_model, updated_at_ms)
+          VALUES (1, 63.5, 'ou-kalman', 1700000000000);
+          PRAGMA user_version = 2;
+        ''');
+        rawDb.close();
+
+        // 2. Open with Drift schemaVersion == 3 -> onUpgrade adds physiology columns safely
+        final db = ValenceDatabase(
+          openEncryptedFileDatabaseSync(dbFile, hexKey),
+        );
+        addTearDown(db.close);
+
+        final migratedRow = await db.loadUserProfile();
+        expect(migratedRow, isNotNull);
+        expect(migratedRow!.weightKg, closeTo(63.5, 1e-6));
+        expect(migratedRow.calibrationModel, 'ou-kalman');
+        expect(migratedRow.heightCm, isNull);
+        expect(migratedRow.bodyFatPercent, isNull);
+
+        // 3. Save extended physiology fields and read them back via EngineStore
+        SharedPreferences.setMockInitialValues({});
+        final store = EngineStore();
+        await store.init(
+          database: db,
+          presetDrugs: _loadHrtAndAlcoholPresets(),
+          loadBundledAssets: false,
+        );
+        addTearDown(store.dispose);
+
+        await store.setPhysiology(
+          const UserPhysiology(
+            weightKg: 64.0,
+            heightCm: 170.0,
+            bodyFatPercent: 26.5,
+            albuminGL: 44.0,
+            baselineShbgNmolL: 48.0,
+            cypPhenotypes: {'CYP2D6': 'IM'},
+          ),
+        );
+        await store.flush();
+
+        // Re-read directly from DB in a fresh store to verify disk persistence
+        final store2 = EngineStore();
+        await store2.init(
+          database: db,
+          presetDrugs: _loadHrtAndAlcoholPresets(),
+          loadBundledAssets: false,
+        );
+        addTearDown(store2.dispose);
+
+        expect(store2.weight, closeTo(64.0, 1e-6));
+        expect(store2.physiology.heightCm, closeTo(170.0, 1e-6));
+        expect(store2.physiology.bodyFatPercent, closeTo(26.5, 1e-6));
+        expect(store2.physiology.albuminGL, closeTo(44.0, 1e-6));
+        expect(store2.physiology.baselineShbgNmolL, closeTo(48.0, 1e-6));
+        expect(store2.physiology.cypPhenotypes['CYP2D6'], 'IM');
+      },
+    );
+
+    test(
+      '§20.11 backup envelope round-trips physiology slice while keeping version == 2',
+      () async {
+        SharedPreferences.setMockInitialValues({});
+        final ctrl = ValenceAppController();
+        await ctrl.init(
+          presetDrugs: _loadHrtAndAlcoholPresets(),
+          useInMemoryDatabase: true,
+        );
+        addTearDown(ctrl.dispose);
+
+        // Weight-only export omits optional physiology slice
+        final weightOnlyDecoded =
+            jsonDecode(ctrl.exportFullBackupJson()) as Map<String, dynamic>;
+        expect((weightOnlyDecoded['meta'] as Map)['version'], 2);
+        expect(weightOnlyDecoded.containsKey('physiology'), isFalse);
+
+        // Extended physiology emits §20.11 slice and imports cleanly into a fresh controller
+        await ctrl.engine.setPhysiology(
+          const UserPhysiology(
+            weightKg: 58.0,
+            heightCm: 165.0,
+            bodyFatPercent: 24.0,
+            albuminGL: 41.5,
+            baselineShbgNmolL: 55.0,
+          ),
+        );
+        final exportedJson = ctrl.exportFullBackupJson();
+        final decoded = jsonDecode(exportedJson) as Map<String, dynamic>;
+        expect((decoded['meta'] as Map)['version'], 2);
+        expect(decoded['physiology'], isA<Map>());
+        expect((decoded['physiology'] as Map)['height_cm'], closeTo(165.0, 1e-6));
+        expect(
+          (decoded['physiology'] as Map)['body_fat_percent'],
+          closeTo(24.0, 1e-6),
+        );
+
+        final fresh = ValenceAppController();
+        await fresh.init(
+          presetDrugs: _loadHrtAndAlcoholPresets(),
+          useInMemoryDatabase: true,
+        );
+        addTearDown(fresh.dispose);
+
+        await fresh.importFullBackupJson(exportedJson);
+        expect(fresh.engine.weight, closeTo(58.0, 1e-6));
+        expect(fresh.engine.physiology.heightCm, closeTo(165.0, 1e-6));
+        expect(fresh.engine.physiology.bodyFatPercent, closeTo(24.0, 1e-6));
+        expect(fresh.engine.physiology.albuminGL, closeTo(41.5, 1e-6));
+        expect(fresh.engine.physiology.baselineShbgNmolL, closeTo(55.0, 1e-6));
+      },
+    );
+  });
+
+  group('EngineStore body-composition PK/PD & E2 HRT SHBG pipeline', () {
+    test(
+      'body fat % changes alcohol BAC peak and oral vs injection E2 differentiates SHBG + lab anchoring',
+      () async {
+        SharedPreferences.setMockInitialValues({});
+        final store = EngineStore();
+        await store.init(
+          presetDrugs: _loadHrtAndAlcoholPresets(),
+          loadBundledAssets: false,
+        );
+        addTearDown(store.dispose);
+
+        final nowH = DateTime.now().millisecondsSinceEpoch / 3600000.0;
+
+        // 1. Alcohol BAC responds to body fat % at identical weight (75 kg)
+        await store.setPhysiology(
+          const UserPhysiology(weightKg: 75.0, bodyFatPercent: 14.0),
+        );
+        await store.addDose(
+          DoseRecord(
+            doseId: 'alc-1',
+            drugId: 'journal_alcohol',
+            doseAmount: 28000.0,
+            timestamp: nowH - 1.0,
+            route: 'oral',
+          ),
+        );
+        final leanPeak = store.rawResults
+            .firstWhere((r) => r.groupId.toLowerCase().contains('alcohol'))
+            .concentrations
+            .reduce((a, b) => a > b ? a : b);
+
+        await store.setPhysiology(
+          const UserPhysiology(weightKg: 75.0, bodyFatPercent: 38.0),
+        );
+        final highBfPeak = store.rawResults
+            .firstWhere((r) => r.groupId.toLowerCase().contains('alcohol'))
+            .concentrations
+            .reduce((a, b) => a > b ? a : b);
+        expect(highBfPeak, greaterThan(leanPeak * 1.2));
+
+        // 2. Oral E2 regimen triggers E2ShbgPrediction & snapshotAt().e2Shbg
+        await store.clearAllDoses();
+        await store.setPhysiology(
+          const UserPhysiology(weightKg: 60.0, heightCm: 168.0),
+        );
+        await store.addDosesBatch([
+          for (var day = 21; day >= 0; day--)
+            DoseRecord(
+              doseId: 'oral-e2-$day',
+              drugId: 'hrt_e2',
+              doseAmount: 4.0,
+              timestamp: nowH - day * 24.0 - 4.0,
+              route: 'oral',
+            ),
+        ]);
+
+        final oralPred = store.e2ShbgPrediction;
+        expect(oralPred, isNotNull);
+        expect(oralPred!.isLabAnchored, isFalse);
+        expect(oralPred.currentShbgNmolL, greaterThan(110.0));
+        expect(oralPred.currentFreeE2PgMl, greaterThan(0.0));
+        expect(oralPred.currentFreeE2Percent, inInclusiveRange(0.5, 4.0));
+
+        final snap = store.snapshotAt(nowH);
+        expect(snap.e2Shbg, isNotNull);
+        expect(snap.e2Shbg!.shbgNmolL, closeTo(oralPred.currentShbgNmolL, 1e-3));
+
+        // 3. Logging an SHBG lab result anchors the prediction cleanly
+        await store.addLabResult(
+          LabResult(
+            id: 'shbg-lab-1',
+            timeH: nowH - 12.0,
+            concValue: 88.0,
+            unit: 'nmol/L',
+            groupId: 'SHBG',
+          ),
+        );
+        final anchored = store.e2ShbgPrediction!;
+        expect(anchored.isLabAnchored, isTrue);
+        expect(anchored.labAnchorCount, 1);
+        expect(
+          (anchored.currentShbgNmolL - 88.0).abs(),
+          lessThan((oralPred.currentShbgNmolL - 88.0).abs()),
+        );
+      },
+    );
+  });
+
+  group('4-locale PhysiologySettingsSection, SHBG lab group & E2ShbgPredictionCard UI', () {
+    testWidgets(
+      'PhysiologySettingsSection saves height/BMI/body fat and displays live derived badges',
+      (tester) async {
+        SharedPreferences.setMockInitialValues({});
+        final ctrl = ValenceAppController();
+        await ctrl.init(
+          presetDrugs: _loadHrtAndAlcoholPresets(),
+          useInMemoryDatabase: true,
+        );
+        addTearDown(ctrl.dispose);
+
+        // Verify SHBG is exposed as a default lab group option with nmol/L unit
+        final labOpts = buildLabGroupOptions(ctrl);
+        final shbgOpt = labOpts.firstWhere((o) => o.id == 'SHBG');
+        expect(shbgOpt.defaultUnit, 'nmol/L');
+
+        await tester.pumpWidget(
+          ValenceScope(
+            controller: ctrl,
+            child: MaterialApp(
+              theme: ctrl.theme.materialTheme,
+              home: Scaffold(
+                body: SingleChildScrollView(
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: PhysiologySettingsSection(ctrl: ctrl),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.enterText(
+          find.byKey(const ValueKey('settings-weight-input')),
+          '65',
+        );
+        await tester.enterText(
+          find.byKey(const ValueKey('settings-height-input')),
+          '172',
+        );
+        await tester.enterText(
+          find.byKey(const ValueKey('settings-body-fat-input')),
+          '23',
+        );
+        await tester.pumpAndSettle();
+
+        // Live BMI and LBM preview badges appear immediately
+        expect(find.byKey(const ValueKey('settings-bmi-badge')), findsOneWidget);
+        expect(find.byKey(const ValueKey('settings-lbm-badge')), findsOneWidget);
+
+        await tester.tap(
+          find.byKey(const ValueKey('settings-physiology-save-btn')),
+        );
+        await tester.pumpAndSettle();
+
+        expect(ctrl.engine.weight, closeTo(65.0, 1e-6));
+        expect(ctrl.engine.physiology.heightCm, closeTo(172.0, 1e-6));
+        expect(ctrl.engine.physiology.bodyFatPercent, closeTo(23.0, 1e-6));
+      },
+    );
+
+    testWidgets(
+      'E2ShbgPredictionCard renders cleanly across all 4 locales without overflow',
+      (tester) async {
+        SharedPreferences.setMockInitialValues({});
+        final ctrl = ValenceAppController();
+        await ctrl.init(
+          presetDrugs: _loadHrtAndAlcoholPresets(),
+          useInMemoryDatabase: true,
+        );
+        addTearDown(ctrl.dispose);
+
+        final nowH = DateTime.now().millisecondsSinceEpoch / 3600000.0;
+        await ctrl.engine.setPhysiology(
+          const UserPhysiology(weightKg: 60.0, heightCm: 168.0),
+        );
+        await ctrl.engine.addDosesBatch([
+          for (var day = 14; day >= 0; day--)
+            DoseRecord(
+              doseId: 'e2-$day',
+              drugId: 'hrt_e2',
+              doseAmount: 4.0,
+              timestamp: nowH - day * 24.0 - 2.0,
+              route: 'oral',
+            ),
+        ]);
+        final pred = ctrl.engine.e2ShbgPrediction!;
+
+        for (final pref in [
+          VlLocalePreference.zhCN,
+          VlLocalePreference.zhTW,
+          VlLocalePreference.en,
+          VlLocalePreference.ja,
+        ]) {
+          ctrl.locale.setLocale(pref);
+          await tester.pumpWidget(
+            ValenceScope(
+              controller: ctrl,
+              child: MaterialApp(
+                theme: ctrl.theme.materialTheme,
+                home: Scaffold(
+                  body: SizedBox(
+                    width: 360,
+                    child: E2ShbgPredictionCard(
+                      prediction: pred,
+                      messages: ctrl.messages.physiologyShbg,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+          expect(
+            find.byKey(const ValueKey('e2-shbg-prediction-card')),
+            findsOneWidget,
+          );
+          expect(find.textContaining('nmol/L'), findsWidgets);
+          expect(find.textContaining('pg/mL'), findsWidgets);
+          expect(tester.takeException(), isNull);
+        }
+      },
+    );
+  });
+}
