@@ -598,6 +598,10 @@ final TvpMessages kTvpZhCn = TvpMessages(
     journalBadge: '含主观药效曲线',
     allometricBadge: '异速体重缩放',
     estimatedBadge: '分类估算参数',
+    betaTargetUnreachableBadge: '二室模型已降级',
+    betaTargetUnreachableNotice:
+        '诊断：该药物的二室参数无法达到所标示的终端半衰期（k21 ≤ β），曲线已按该半衰期降级为一室模型，请勿将其读作真正的二室分布曲线。',
+    halfLifeApparentBadge: '表观半衰期（释放限速）',
     recordBtn: '记录此药物',
     editBtn: '编辑',
     confirmDelete: '确认删除',
