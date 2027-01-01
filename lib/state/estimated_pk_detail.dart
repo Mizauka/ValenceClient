@@ -61,9 +61,20 @@ class EstimatedPkDetail {
     return const EstimatedPkDetail.none();
   }
 
-  /// Parses a whole raw drug record map (reads its `estimated_pk` key).
-  static EstimatedPkDetail fromRawDrug(Map<dynamic, dynamic> rawDrug) =>
-      fromRawValue(rawDrug['estimated_pk']);
+  /// Parses a whole raw drug record map (reads `estimated_params`,
+  /// `estimated_parameters`, `estimated_pk_parameters`, or `estimated_pk`
+  /// per spec §30.13, preferring granular per-parameter maps/lists when
+  /// present alongside a legacy `estimated_pk: true` boolean).
+  static EstimatedPkDetail fromRawDrug(Map<dynamic, dynamic> rawDrug) {
+    final granular =
+        rawDrug['estimated_params'] ??
+        rawDrug['estimated_parameters'] ??
+        rawDrug['estimated_pk_parameters'];
+    if (granular is Map || granular is List) {
+      return fromRawValue(granular);
+    }
+    return fromRawValue(rawDrug['estimated_pk'] ?? granular);
+  }
 
   static bool _valueMarksEstimated(Object? value) {
     if (value == true) return true;

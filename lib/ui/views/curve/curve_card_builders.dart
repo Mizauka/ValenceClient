@@ -233,7 +233,9 @@ EffectTileData _buildSingleEffectTile(
     badgeLabel = msg.clinical.therapeuticZoneLabel(zone);
     if (s.currentSecondaryOccupancy != null &&
         s.currentSecondaryOccupancy! >= kNetActivationThreshold) {
-      secondaryBadgeLabel = 'NE ${(s.currentSecondaryOccupancy! * 100).round()}%';
+      final secPrefix = s.targetGroup == PdTargetGroup.net ? '5-HT' : 'NE';
+      secondaryBadgeLabel =
+          '$secPrefix ${(s.currentSecondaryOccupancy! * 100).round()}%';
     }
   } else if (s.cautionLevel != null && curIntensity >= s.cautionLevel!) {
     badgePrimaryTone = true;

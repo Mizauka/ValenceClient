@@ -50,12 +50,12 @@ void main() {
     });
 
     test('hasUncertaintyBand == true exports CI bounds and flag', () {
-      final band = CalibrationBand(
-        calibrated: const [11.0, 22.0],
-        ci68Low: const [9.0, 18.0],
-        ci68High: const [13.0, 26.0],
-        ci95Low: const [7.0, 14.0],
-        ci95High: const [15.0, 30.0],
+      const band = CalibrationBand(
+        calibrated: [11.0, 22.0],
+        ci68Low: [9.0, 18.0],
+        ci68High: [13.0, 26.0],
+        ci95Low: [7.0, 14.0],
+        ci95High: [15.0, 30.0],
         hasUncertaintyBand: true,
       );
       final rows = _rows(buildPkCsvExport([_result('DrugA')], {'DrugA': band}));

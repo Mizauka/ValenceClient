@@ -28,6 +28,7 @@ class _EffectTelemetry {
     this.highlightPrimary = false,
     this.highlightSecondary = false,
     this.netPct,
+    this.secondaryPrefix = 'NE',
   });
 
   final String name;
@@ -39,6 +40,7 @@ class _EffectTelemetry {
   final bool highlightPrimary;
   final bool highlightSecondary;
   final int? netPct;
+  final String secondaryPrefix;
 }
 
 class ValenceEffectChart extends StatefulWidget {
@@ -451,6 +453,7 @@ class _ValenceEffectChartState extends State<ValenceEffectChart> {
           highlightPrimary: highlightPrimary,
           highlightSecondary: highlightSecondary,
           netPct: netOcc >= 0.20 ? (netOcc * 100).round() : null,
+          secondaryPrefix: s.targetGroup == PdTargetGroup.net ? '5-HT' : 'NE',
         ),
       );
     }
@@ -535,7 +538,7 @@ class _ValenceEffectChartState extends State<ValenceEffectChart> {
                       Flexible(
                         child: Text(
                           it.netPct != null
-                              ? '${it.pct}% · NE ${it.netPct}%'
+                              ? '${it.pct}% · ${it.secondaryPrefix} ${it.netPct}%'
                               : (it.receptorR < 0.98
                                     ? '${it.pct}% · R${(it.receptorR * 100).round()}%'
                                     : '${it.pct}%'),

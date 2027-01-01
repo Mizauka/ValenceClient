@@ -608,7 +608,7 @@ class _ReceptorSearchToolViewState extends State<ReceptorSearchToolView> {
                             ),
                           if (filtered[i].secondaryIc50 != null)
                             _TinySharpBadge(
-                              'NET IC50 ${formatDoseAmount(filtered[i].secondaryIc50!)} ${filtered[i].ic50Unit ?? 'ng/mL'}',
+                              '${filtered[i].secondaryTargetLabel} IC50 ${formatDoseAmount(filtered[i].secondaryIc50!)} ${filtered[i].ic50Unit ?? 'ng/mL'}',
                               bg: t.bgChip,
                               fg: t.textSecondary,
                             ),

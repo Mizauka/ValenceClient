@@ -432,24 +432,35 @@ class _ValencePkChartState extends State<ValencePkChart> {
                         ),
                       ),
                       const SizedBox(width: 8),
-                      Text(
-                        vlFormatChartValue(item.displayVal),
-                        style: TextStyle(
-                          color: t.textPrimary,
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w800,
-                          fontFeatures: const [FontFeature.tabularFigures()],
-                        ),
-                      ),
-                      if (item.unit.isNotEmpty) ...[
-                        const SizedBox(width: 3),
-                        Text(
-                          item.unit,
+                      Flexible(
+                        child: Text.rich(
+                          TextSpan(
+                            children: [
+                              TextSpan(
+                                text: vlFormatChartValue(item.displayVal),
+                                style: TextStyle(
+                                  color: t.textPrimary,
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w800,
+                                  fontFeatures: const [
+                                    FontFeature.tabularFigures(),
+                                  ],
+                                ),
+                              ),
+                              if (item.unit.isNotEmpty)
+                                TextSpan(
+                                  text: ' ${item.unit}',
+                                  style: TextStyle(
+                                    color: t.textMuted,
+                                    fontSize: 11,
+                                  ),
+                                ),
+                            ],
+                          ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: TextStyle(color: t.textMuted, fontSize: 11),
                         ),
-                      ],
+                      ),
                     ],
                   ),
                 ),

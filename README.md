@@ -19,7 +19,7 @@ Everything runs on your own device. No account, no analytics, no server.
 
 | | |
 |---|---|
-| Version | `3.0.0-alpha.7` |
+| Version | `3.0.0-alpha.8` |
 | Platforms | Windows 10/11 · Android · iOS (unsigned builds) · Web (Wasm + JS) |
 | Engine | [`valence_pkpd`](https://github.com/Mizauka/ValencePKPD) — pure Dart, GPL-3.0 |
 | Design system | [`valance_ui`](https://github.com/Mizauka/ValanceUIFlutter) — MIT |
@@ -53,10 +53,10 @@ Everything runs on your own device. No account, no analytics, no server.
 
 ### Understand
 
-- 414 drug–drug interaction rules across 46 substance classes (258 active alert
-  rules including critical intra-class warnings, plus 156 lookup-only reference
-  notes: 151 `lowRisk` rules and 8 rules whose `sources` are solely
-  `UNVERIFIED`-marked, 3 of which are also `lowRisk` — greyed in the lookup
+- 445 drug–drug interaction rules across 50 substance classes (295 active alert
+  rules including critical intra-class warnings, plus 150 lookup-only reference
+  notes: 144 `lowRisk` rules and 16 rules whose `sources` are solely
+  `UNVERIFIED`-marked, 10 of which are also `lowRisk` — greyed in the lookup
   table, never raising active alerts; mixed FDA/literature + `UNVERIFIED`
   rules still alert). Every rule carries its `sources` and a `reviewed_at` date;
   only classes from enabled journal groups are shown.
@@ -262,7 +262,7 @@ The app is not affiliated with any of the projects above.
 
 ## Status
 
-`3.0.0-alpha.7` — alpha. The data envelope is versioned and older backups are
+`3.0.0-alpha.8` — alpha. The data envelope is versioned and older backups are
 imported with a repair report, but until 1.0 expect occasional breaking changes
 to storage, parameters and UI. Builds are unsigned; no store distribution yet.
 

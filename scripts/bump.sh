@@ -37,6 +37,19 @@ cd "$ROOT_DIR"
 
 resolve_ref() {
   local repo_dir="$1"
+  local pkg_name="$2"
+  if [[ ! -d "$repo_dir/.git" && ! -f "$repo_dir/.git" ]]; then
+    python3 - "$pkg_name" <<'PY'
+import re, sys, pathlib
+pkg = sys.argv[1]
+text = pathlib.Path("pubspec.yaml").read_text(encoding="utf-8")
+m = re.search(rf"  {pkg}:\n    git:\n      url: [^\n]+\n      ref: ([^\n]+)", text)
+if not m:
+    raise SystemExit(f"Missing sibling repo {sys.argv[1]} and could not read current ref from pubspec.yaml")
+print(m.group(1).strip())
+PY
+    return
+  fi
   if [[ "$MODE" == "tag" ]]; then
     local tag
     tag="$(git -C "$repo_dir" describe --tags --abbrev=0 2>/dev/null || true)"
@@ -48,9 +61,9 @@ resolve_ref() {
   git -C "$repo_dir" rev-parse HEAD
 }
 
-UI_REF="$(resolve_ref "../ValanceUIFlutter")"
-PKPD_REF="$(resolve_ref "../ValencePKPD")"
-DATA_REF="$(resolve_ref "../ValenceDrugDataList")"
+UI_REF="$(resolve_ref "../ValanceUIFlutter" "valance_ui")"
+PKPD_REF="$(resolve_ref "../ValencePKPD" "valence_pkpd")"
+DATA_REF="$(resolve_ref "../ValenceDrugDataList" "valence_drug_data_list")"
 
 echo "Pinning dependency refs ($MODE mode):"
 echo "  valance_ui             -> $UI_REF"

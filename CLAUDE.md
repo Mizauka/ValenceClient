@@ -69,6 +69,7 @@ flutter test --update-goldens --run-skipped test/visual_snapshots_test.dart
 | 多语言 | `.agents/rules/i18n.md` | 加文案、改用户可见字符串之前 |
 | 依赖与发版 | `.agents/rules/dependencies.md` | 改 `pubspec.yaml`、升级三个包、发 tag 之前 |
 | 分层与测试 | `.agents/rules/architecture.md` | 新增目录、挪文件、加测试之前 |
+| 药理事实与跨仓数据守卫 | `.agents/rules/pharmacology-and-data.md` | 改药物参数、活性代谢物、TDM、DDI、说明书或三仓契约字段之前 |
 
 ## 目录
 

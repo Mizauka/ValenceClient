@@ -416,6 +416,8 @@ void main() {
         );
       }
 
+      // Warm up Dart VM JIT before measuring steady-state simulation throughput.
+      engine.runSimulation();
       final sw = Stopwatch()..start();
       final out = engine.runSimulation();
       sw.stop();

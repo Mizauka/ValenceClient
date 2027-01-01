@@ -747,6 +747,7 @@ class DrugReceptorProfile {
     required this.primaryLabel,
     this.primaryIc50,
     this.secondaryIc50,
+    this.secondaryTargetLabel = 'NET',
     this.ic50Unit,
   });
 
@@ -755,6 +756,7 @@ class DrugReceptorProfile {
   final String primaryLabel;
   final double? primaryIc50;
   final double? secondaryIc50;
+  final String secondaryTargetLabel;
   final String? ic50Unit;
 }
 
@@ -784,7 +786,10 @@ DrugReceptorProfile classifyDrugReceptorProfile(DrugRecord drug) {
   } else if (grp != PdTargetGroup.individual) {
     systems.add(grp.id);
     if (occ?.secondaryIc50 != null) {
-      systems.add('net');
+      final secSys = grp == PdTargetGroup.net ? 'sert' : 'net';
+      if (!systems.contains(secSys)) {
+        systems.add(secSys);
+      }
     }
   } else {
     final text =
@@ -824,6 +829,7 @@ DrugReceptorProfile classifyDrugReceptorProfile(DrugRecord drug) {
     primaryLabel: primaryLabel,
     primaryIc50: occ?.primaryIc50,
     secondaryIc50: occ?.secondaryIc50,
+    secondaryTargetLabel: grp == PdTargetGroup.net ? 'SERT' : 'NET',
     ic50Unit: occ?.unit,
   );
 }

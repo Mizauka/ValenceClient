@@ -10,6 +10,7 @@ import 'package:valence_app/state/app_scope.dart';
 import 'package:valence_app/state/date_time_utils.dart';
 import 'package:valence_app/state/estimated_pk_detail.dart';
 import 'package:valence_app/ui/views/drug_detail_view.dart';
+import 'package:valence_app/ui/views/tools/tools_math.dart';
 
 Map<String, dynamic> _twoCompDrug(
   String id, {
@@ -35,7 +36,7 @@ Map<String, dynamic> _twoCompDrug(
     'volume_of_distribution': 1.0,
     'bioavailability': 0.9,
   },
-  if (estimatedPk != null) 'estimated_pk': estimatedPk,
+  'estimated_pk': ?estimatedPk,
 };
 
 void main() {
@@ -69,6 +70,78 @@ void main() {
       );
       expect(EstimatedPkDetail.fromRawValue('yes').anyEstimated, isFalse);
       expect(EstimatedPkDetail.fromRawValue(const {}).anyEstimated, isFalse);
+    });
+
+    test('fromRawDrug prefers granular estimated_params over legacy bool', () {
+      final detail = EstimatedPkDetail.fromRawDrug({
+        'drug_id': 'journal_test',
+        'estimated_pk': true,
+        'estimated_params': {
+          'ka': true,
+          'bioavailability': false,
+          'volume_of_distribution': false,
+          'half_life': false,
+        },
+      });
+      expect(detail.all, isFalse);
+      expect(detail.parameters, {'ka'});
+      expect(detail.isEstimated('ka'), isTrue);
+      expect(detail.isEstimated('half_life'), isFalse);
+
+      final clean = EstimatedPkDetail.fromRawDrug({
+        'drug_id': 'journal_measured',
+        'estimated_params': {
+          'ka': false,
+          'bioavailability': false,
+        },
+      });
+      expect(clean.anyEstimated, isFalse);
+    });
+
+    test('NET-primary TCAs report SERT as secondary target instead of duplicate NET', () {
+      const nortriptyline = DrugRecord(
+        drugId: 'journal_nortriptyline',
+        name: 'Nortriptyline',
+        groupId: 'journal_nortriptyline',
+        modelType: ModelType.oneCompartment,
+        doseUnit: 'mg',
+        displayUnit: 'ng/mL',
+        molecularWeight: 263.38,
+        depotModel: false,
+        source: DrugSource.journal,
+        routes: [RouteInfo(route: 'oral', unit: 'mg')],
+        parameters: {
+          'half_life': 31.0,
+          'volume_of_distribution': 18.0,
+          'ka': 1.2,
+          'bioavailability': 0.51,
+        },
+      );
+      final nortProfile = classifyDrugReceptorProfile(nortriptyline);
+      expect(nortProfile.systemIds, equals(['net', 'sert']));
+      expect(nortProfile.secondaryTargetLabel, equals('SERT'));
+
+      const venlafaxine = DrugRecord(
+        drugId: 'journal_venlafaxine',
+        name: 'Venlafaxine',
+        groupId: 'journal_venlafaxine',
+        modelType: ModelType.oneCompartment,
+        doseUnit: 'mg',
+        displayUnit: 'ng/mL',
+        molecularWeight: 277.40,
+        depotModel: false,
+        source: DrugSource.journal,
+        routes: [RouteInfo(route: 'oral', unit: 'mg')],
+        parameters: {
+          'half_life': 5.0,
+          'volume_of_distribution': 7.5,
+          'ka': 1.1,
+          'bioavailability': 0.45,
+        },
+      );
+      final venProfile = classifyDrugReceptorProfile(venlafaxine);
+      expect(venProfile.systemIds, equals(['sert', 'net']));
+      expect(venProfile.secondaryTargetLabel, equals('NET'));
     });
 
     test('estimated copy exists in all four locales', () {

@@ -20,7 +20,17 @@ $rootDir = Split-Path -Parent $PSScriptRoot
 Push-Location $rootDir
 
 try {
-  function Resolve-RepoRef([string]$repoPath) {
+  $pubspecPath = Join-Path $rootDir 'pubspec.yaml'
+  $initialPubspec = Get-Content -Path $pubspecPath -Raw -Encoding UTF8
+
+  function Resolve-RepoRef([string]$repoPath, [string]$pkg) {
+    if (-not (Test-Path (Join-Path $repoPath '.git'))) {
+      $m = [regex]::Match($initialPubspec, "(?m)  ${pkg}:\r?\n    git:\r?\n      url: [^\r\n]+\r?\n      ref: ([^\r\n]+)")
+      if (-not $m.Success) {
+        throw "Missing sibling repo $repoPath and could not read current ref for $pkg"
+      }
+      return $m.Groups[1].Value.Trim()
+    }
     if (-not $Sha) {
       $tag = (git -C $repoPath describe --tags --abbrev=0 2>$null)
       if ($LASTEXITCODE -eq 0 -and -not [string]::IsNullOrWhiteSpace($tag)) {
@@ -30,9 +40,9 @@ try {
     return (git -C $repoPath rev-parse HEAD).Trim()
   }
 
-  $uiRef = Resolve-RepoRef '..\ValanceUIFlutter'
-  $pkpdRef = Resolve-RepoRef '..\ValencePKPD'
-  $dataRef = Resolve-RepoRef '..\ValenceDrugDataList'
+  $uiRef = Resolve-RepoRef '..\ValanceUIFlutter' 'valance_ui'
+  $pkpdRef = Resolve-RepoRef '..\ValencePKPD' 'valence_pkpd'
+  $dataRef = Resolve-RepoRef '..\ValenceDrugDataList' 'valence_drug_data_list'
 
   $modeLabel = if ($Sha) { 'sha' } else { 'tag' }
   Write-Host "Pinning dependency refs ($modeLabel mode):"

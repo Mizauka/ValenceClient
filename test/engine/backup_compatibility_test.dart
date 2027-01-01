@@ -318,7 +318,10 @@ void main() {
         await tester.tap(find.text(firstTitle).first);
         await tester.pumpAndSettle();
 
-        expect(find.text('最后复核：2026-12'), findsWidgets);
+        expect(
+          find.text('最后复核：${firstInteraction.reviewedAt}'),
+          findsWidgets,
+        );
         expect(find.textContaining('参考来源'), findsWidgets);
       },
     );
