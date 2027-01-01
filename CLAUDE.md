@@ -71,6 +71,15 @@ flutter test --update-goldens --run-skipped test/visual_snapshots_test.dart
 | 分层与测试 | `.agents/rules/architecture.md` | 新增目录、挪文件、加测试之前 |
 | 药理事实与跨仓数据守卫 | `.agents/rules/pharmacology-and-data.md` | 改药物参数、活性代谢物、TDM、DDI、说明书或三仓契约字段之前 |
 
+## 技能（`.agents/skills/`）
+
+按需触发的跨仓标准操作流（药物库专用 Skills 在 `../ValenceDrugDataList/.agents/skills/`）：
+
+| Skill | 路径 | 适用场景 |
+| --- | --- | --- |
+| `pharmacology-audit` | `.agents/skills/pharmacology-audit/SKILL.md` | 跨三仓药理、定量 PK/PD、DDI、说明书与客户端展示巡检 |
+| `cross-repo-release` | `.agents/skills/cross-repo-release/SKILL.md` | 本地临时覆盖联调、三仓顺序打 tag 与 `scripts/bump.sh` 发版 |
+
 ## 目录
 
 本仓根目录不许新增文档。要新增，先对这张表：
@@ -80,6 +89,7 @@ flutter test --update-goldens --run-skipped test/visual_snapshots_test.dart
 | 备份键、字段、错误码 | `spec/` |
 | 新任务、任务进度 | `plan/tasks.md` 加一行 |
 | 成段的规范 | `.agents/rules/`，并在「细则」表加一行 |
+| 可复用操作流 / 技能 | `.agents/skills/<name>/SKILL.md`，并在「技能」表加一行 |
 | 对外说明、功能清单 | `README.md` 与 `README.zh-CN.md`，两份同步改 |
 | 与 Vue 版的对照状态 | `PARITY.md`（已有类别，保持原位置） |
 | 第三方许可 | `THIRD_PARTY_LICENSES.md`、`LICENSE`、`LICENSE-DATA` |
