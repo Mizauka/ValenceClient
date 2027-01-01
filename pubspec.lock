@@ -927,20 +927,20 @@ packages:
     dependency: "direct dev"
     description:
       path: "."
-      ref: "v0.3.0-alpha.6"
-      resolved-ref: c9b25bfc7d56349d91715c9dd28571ed34bc8793
+      ref: "v0.3.0-alpha.7"
+      resolved-ref: "36c4134ec2e58434e24656350d886d7e6fead26b"
       url: "https://github.com/Mizauka/ValenceDrugDataList.git"
     source: git
-    version: "0.3.0-alpha.6"
+    version: "0.3.0-alpha.7"
   valence_pkpd:
     dependency: "direct main"
     description:
       path: "."
-      ref: "v0.3.0-alpha.8"
-      resolved-ref: "3c636fbae1fb026cb3ba027889745460ed974011"
+      ref: "v0.3.0-alpha.9"
+      resolved-ref: a09b3d335e7059149d75ebca690ce034aa1f2541
       url: "https://github.com/Mizauka/ValencePKPD.git"
     source: git
-    version: "0.3.0-alpha.8"
+    version: "0.3.0-alpha.9"
   vector_math:
     dependency: transitive
     description:

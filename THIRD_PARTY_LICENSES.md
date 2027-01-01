@@ -39,6 +39,15 @@ SOFTWARE.
 
 ## Valence Ecosystem Libraries
 
-- **ValencePKPD** (https://github.com/Mizauka/ValencePKPD) — GNU General Public License v3.0 (includes Oyama's HRT Tracker MIT notice)
+- **ValencePKPD** (https://github.com/Mizauka/ValencePKPD) — GNU General Public License v3.0 (includes Oyama's HRT Tracker MIT notice and Piru GPL-3.0 notice)
 - **ValenceDrugDataList** (https://github.com/Mizauka/ValenceDrugDataList) — MIT License (package code; includes Oyama's HRT Tracker MIT notice) / CC BY-SA 4.0 (datasets)
 - **ValanceUIFlutter** (https://github.com/Mizauka/ValanceUIFlutter) — MIT License
+
+---
+
+## Piru
+
+- **Source**: https://github.com/kageroumado/piru
+- **License**: GNU General Public License v3.0 (`LICENSE`)
+- **Usage**: Multi-timescale log-shift tolerance & differential safety-endpoint equations, multi-phase formulation release & meal-lag kinetics, general RK4 Michaelis-Menten saturable elimination/prodrug activation, ICH M12 CYP/transporter mechanistic DDI & combined CNS depression load index, Borbély Two-Process Sleep Horizon, deterministic quadrature IIV bands, and Empirical Bayes behavioral/wearable MAP personalization adapted into pure Dart in `ValencePKPD` under GPL-3.0.
+

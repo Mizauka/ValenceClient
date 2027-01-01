@@ -69,8 +69,10 @@
 | `gel_site` | string | 凝胶涂抹部位 id |
 | `release_rate_ug_day` | number | 贴片标称释放速率；`<= 0` 丢弃 |
 | `patch_wear_h` | number | 贴片佩戴时长；`<= 0` 丢弃 |
+| `meal_state` | string | 口服给药进食状态枚举 ID：`fasted`（空腹）、`light`（轻食）、`full`（饱餐）；非法值忽略（见 §10.11、§30.15） |
+| `consumption_duration_h` | number | 持续摄入时长（小时，如慢饮/缓慢滴注）；`<= 0` 丢弃 |
 
-旧导出里的 camelCase 也认：`sublingualTier`、`gelSite`、`sublingualTheta`、`releaseRateUGPerDay`、`patchWearH`。数字型旧档位按枚举下标收敛到合法范围。
+旧导出里的 camelCase 也认：`sublingualTier`、`gelSite`、`sublingualTheta`、`releaseRateUGPerDay`、`patchWearH`、`mealState`、`consumptionDurationH`。数字型旧档位按枚举下标收敛到合法范围。
 
 全部字段都缺失或无效时，`extras` 解析为 `null`。
 

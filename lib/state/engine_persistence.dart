@@ -342,13 +342,25 @@ class EnginePersistence {
         ((m['release_rate_ug_day'] ?? m['releaseRateUGPerDay']) as num?)
             ?.toDouble();
     final wear = ((m['patch_wear_h'] ?? m['patchWearH']) as num?)?.toDouble();
+    final mealState = MealState.tryFromId(
+      (m['meal_state'] ?? m['mealState'])?.toString(),
+    );
+    final rawCons =
+        ((m['consumption_duration_h'] ?? m['consumptionDurationH']) as num?)
+            ?.toDouble();
+    final consumptionH =
+        (rawCons != null && rawCons.isFinite && rawCons > 0 && rawCons <= 48.0)
+        ? rawCons
+        : null;
 
     if (slTier == null &&
         holdMin == null &&
         theta == null &&
         gelSite == null &&
         (rate == null || rate <= 0) &&
-        (wear == null || wear <= 0)) {
+        (wear == null || wear <= 0) &&
+        mealState == null &&
+        consumptionH == null) {
       return null;
     }
 
@@ -359,6 +371,8 @@ class EnginePersistence {
       gelSite: gelSite,
       releaseRateUgDay: (rate != null && rate > 0) ? rate : null,
       patchWearH: (wear != null && wear > 0) ? wear : null,
+      mealState: mealState,
+      consumptionDurationH: consumptionH,
     );
   }
 

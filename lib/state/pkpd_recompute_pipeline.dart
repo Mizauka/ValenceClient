@@ -96,6 +96,9 @@ class PkpdRecomputeRequest {
     this.dirtyGroups,
     this.previousRawResults = const [],
     this.previousCalibrationBands = const {},
+    this.wearableTelemetry,
+    this.sleepProfile,
+    this.computeIivBands = false,
   });
 
   final int generation;
@@ -110,6 +113,9 @@ class PkpdRecomputeRequest {
   final Set<String>? dirtyGroups;
   final List<SimulationOutput> previousRawResults;
   final Map<String, CalibrationBand> previousCalibrationBands;
+  final WearableTelemetryBundle? wearableTelemetry;
+  final SleepHorizonProfile? sleepProfile;
+  final bool computeIivBands;
 }
 
 /// Pure, isolate-sendable output bundle returned by [runPkpdRecomputePipeline].
@@ -128,6 +134,11 @@ class PkpdRecomputeResponse {
     required this.toleranceStates,
     required this.activeDdiWarnings,
     this.e2ShbgPrediction,
+    this.combinedDepression,
+    this.sleepHorizon,
+    this.bandedSleepHorizon,
+    this.iivPkBands = const [],
+    this.personalMapPosterior,
   });
 
   final int generation;
@@ -143,6 +154,11 @@ class PkpdRecomputeResponse {
   final List<SubstanceToleranceState> toleranceStates;
   final List<ActiveDdiWarning> activeDdiWarnings;
   final E2ShbgPrediction? e2ShbgPrediction;
+  final CombinedDepressionTimeline? combinedDepression;
+  final SleepHorizonEstimate? sleepHorizon;
+  final BandedSleepHorizonEstimate? bandedSleepHorizon;
+  final List<BandedPkSimulationOutput> iivPkBands;
+  final PersonalPkPosterior? personalMapPosterior;
 }
 
 /// Returns only the drugs referenced by [doses] plus any sibling records
@@ -437,6 +453,95 @@ PkpdRecomputeResponse runPkpdRecomputePipeline(PkpdRecomputeRequest req) {
           isE2Calibrated: calibratedGroupIds.contains('e2'),
         );
 
+  final combinedDepression = req.doses.isEmpty
+      ? null
+      : evaluateCombinedCnsDepression(
+          doses: req.doses,
+          resolveDrug: resolveDrug,
+          pkResults: pdPkResults,
+          effectSeries: effList,
+          weightKg: req.weightKg,
+        );
+
+  final tolByGroup = <String, SubstanceToleranceState>{
+    for (final ts in toleranceStates)
+      if (ts.groupId.isNotEmpty) ts.groupId: ts else ts.drugId: ts,
+  };
+
+  final telemetry = req.wearableTelemetry;
+  final effectiveSleepProfile =
+      req.sleepProfile ??
+      ((telemetry != null && !telemetry.isEmpty)
+          ? const SleepHorizonProfile()
+          : null);
+
+  PersonalPkPosterior? personalPosterior;
+  if (telemetry != null && !telemetry.isEmpty && req.doses.isNotEmpty) {
+    personalPosterior = PersonalPkMapUpdater.fitFromWearableBundle(
+      doses: req.doses,
+      drugsById: req.drugsById,
+      telemetry: telemetry,
+      weightKg: req.weightKg,
+      physiology: effectivePhys,
+      sleepProfile: effectiveSleepProfile ?? const SleepHorizonProfile(),
+      toleranceByGroupId: tolByGroup,
+    );
+  }
+
+  final activeInd =
+      (personalPosterior != null && personalPosterior.observationsUsed > 0)
+      ? personalPosterior.individual
+      : IndividualRandomEffects.population;
+  final activeSd =
+      (personalPosterior != null && personalPosterior.observationsUsed > 0)
+      ? personalPosterior.posteriorSd
+      : null;
+
+  SleepHorizonEstimate? sleepHorizon;
+  BandedSleepHorizonEstimate? bandedSleepHorizon;
+  if (effectiveSleepProfile != null && req.doses.isNotEmpty) {
+    if (req.computeIivBands) {
+      final bandedTl = simulateAutonomicWithIivBands(
+        doses: req.doses,
+        drugsById: req.drugsById,
+        weightKg: req.weightKg,
+        physiology: effectivePhys,
+        individual: activeInd,
+        posteriorSd: activeSd,
+        toleranceByGroupId: tolByGroup,
+      );
+      bandedSleepHorizon = SleepHorizonEngine.computeBanded(
+        banded: bandedTl,
+        profile: effectiveSleepProfile,
+      );
+      sleepHorizon = bandedSleepHorizon.median;
+    } else {
+      final tl = simulateAutonomicAndSleepTimeline(
+        doses: req.doses,
+        drugsById: req.drugsById,
+        weightKg: req.weightKg,
+        physiology: effectivePhys,
+        individual: activeInd,
+        toleranceByGroupId: tolByGroup,
+      );
+      sleepHorizon = SleepHorizonEngine.compute(
+        timeline: tl,
+        profile: effectiveSleepProfile,
+      );
+    }
+  }
+
+  final iivPkBands = (req.computeIivBands && req.doses.isNotEmpty)
+      ? simulatePkWithIivBands(
+          doses: req.doses,
+          drugsById: req.drugsById,
+          weightKg: req.weightKg,
+          physiology: effectivePhys,
+          individual: activeInd,
+          posteriorSd: activeSd,
+        )
+      : const <BandedPkSimulationOutput>[];
+
   return PkpdRecomputeResponse(
     generation: req.generation,
     lastRecomputedGroupCount: lastRecomputedGroupCount,
@@ -451,5 +556,10 @@ PkpdRecomputeResponse runPkpdRecomputePipeline(PkpdRecomputeRequest req) {
     toleranceStates: toleranceStates,
     activeDdiWarnings: activeDdiWarnings,
     e2ShbgPrediction: e2ShbgPrediction,
+    combinedDepression: combinedDepression,
+    sleepHorizon: sleepHorizon,
+    bandedSleepHorizon: bandedSleepHorizon,
+    iivPkBands: iivPkBands,
+    personalMapPosterior: personalPosterior,
   );
 }
