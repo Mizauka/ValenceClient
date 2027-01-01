@@ -270,7 +270,7 @@
 | `meal_lag_scale` | 顶层或 `parameters` | number | 否 | 口服餐后胃排空延迟缩放系数（`∈ [0, 5]`，缺省 `1.0`；前药血浆水解或不受食物影响制剂可设 `0.0`–`0.4`），乘以 `DoseExtras.mealState` 基准延迟（`fasted: 0 h`、`light: 0.4 h`、`full: 0.9 h`）平移口服起始吸收时刻 |
 
 校验规则：
-- 严格模式（`strict: true`）：`release_profile` 存在时必须为含至少 1 个合法相位的对象，`kind` 非法或对应必填时长/速率 `<= 0` 直接抛 `FormatException`；`meal_lag_scale` 非有限数或超出 `[0, 5]` 抛 `FormatException`。
+- 严格模式（`strict: true`）：`release_profile` 存在时必须为含至少 1 个合法相位的对象，`kind` 非法或对应必填时长/速率 `<= 0` 或出现未知键名直接抛 `FormatException`；`meal_lag_scale` 非有限数或超出 `[0, 5]` 抛 `FormatException`。
 - 用户自定义药（§20.8）：损坏的子对象丢弃并记警告，回退常规单相吸收。
 
 ## §30.16 通用米氏饱和动力学字段（`saturable_kinetics`）
@@ -281,11 +281,11 @@
 | --- | --- | --- | --- |
 | `mode` | string | 是 | `elimination`（中央室米氏饱和清除）或 `activation`（饱和前药转化为活性代谢物/母体） |
 | `km_mg_l` | number | 是 | 米氏常数 $K_m$（mg/L，中央室浓度基准），`> 0` |
-| `vmax_mg_h_kg` | number | 是 | 单位体重最大反应速率 $V_{\max}$（mg/h/kg），`> 0`，随个体清除乘子与有效代谢体重缩放 |
+| `vmax_mg_h_kg` | number | 是 | 单位体重最大反应速率 $V_{\max}$（mg/h/kg），`> 0`，随个体清除乘子、有效体重与异速生长因子缩放 |
 | `parent_renal_ke` | number | 否 | 仅 `activation` 模式可选：饱和转化之外的一阶并行非活性消除速率（$\text{h}^{-1}$，`>= 0`，缺省 `0.0`），刻画极高剂量前药饱和时原型经肾排泄造成的生物利用度封顶 |
 
 校验规则：
-- 严格模式（`strict: true`）：`mode` 非允许枚举，或 `km_mg_l` / `vmax_mg_h_kg <= 0`，或 `parent_renal_ke < 0` 时直接抛 `FormatException`。
+- 严格模式（`strict: true`）：`mode` 非允许枚举、`km_mg_l` / `vmax_mg_h_kg <= 0`、`parent_renal_ke < 0` 或出现未知键名时直接抛 `FormatException`。
 - `activation` 模式可与 §30.11 `active_metabolite` 协同：物理母药浓度与饱和生成的活性代谢物浓度均由 RK4 分段硬事件积分器输出，严格遵守物理浓度与 `potency_ratio` 解耦原则。
 
 ## §30.17 代谢酶与转运体角色字段（`cyp_roles`）
@@ -294,29 +294,33 @@
 
 | 字段 | 类型 | 必填 | 约束与语义 |
 | --- | --- | --- | --- |
-| `pathway` | string | 是 | 标准酶/转运体标识：`CYP3A4`、`CYP2D6`、`CYP2C19`、`CYP2C9`、`CYP1A2`、`CYP2B6`、`CYP2E1`、`UGT1A4`、`UGT2B7`、`P_GP`、`BCRP`、`MAO_A`、`MAO_B`、`CES1`、`ALDH2` |
+| `pathway` | string | 是 | 标准酶/转运体标识：`CYP3A4`、`CYP2D6`、`CYP2C19`、`CYP2C9`、`CYP1A2`、`CYP2B6`、`CYP2E1`、`UGT1A4`、`UGT2B7`、`P_GP`、`BCRP`、`MAO_A`、`MAO_B`、`CES1`、`ALDH2`（其中 `P_GP`/`BCRP`/`MAO_A`/`MAO_B` 仅参与 DDI 告警，不乘入肝清除 `clMult`；`CYP2D6` 忽略错误声明的诱导剂） |
 | `role` | string | 是 | `substrate`、`inhibitor`、`inducer` |
-| `tier` | string | 否 | 对 `inhibitor`/`inducer`：`weak` / `moderate` / `strong`（缺省 `moderate`）；对 `substrate`：`substrate` / `moderate_sensitive` / `sensitive` / `narrow_ti`（缺省 `substrate`） |
-| `fm` | number | 否 | 仅 `substrate` 使用：该通道占总清除（或前药活化）的分数 `∈ (0, 1]`（缺省按 `tier` 推导：`sensitive` `0.85`、`moderate_sensitive` `0.60`、`substrate` `0.35`） |
+| `tier` | string | 严格必填 | 对 `inhibitor`/`inducer`：`weak` / `moderate` / `strong`；对 `substrate`：`substrate` / `moderate_sensitive` / `sensitive` / `narrow_ti`（严格模式缺省直接报错） |
+| `fm` | number | `substrate` 严格必填 | 仅 `substrate` 使用：该通道占总清除（或前药活化）的分数 `∈ (0, 1]`；与 `narrow_ti` 临床治疗窗概念解耦（严格模式底物缺省 `fm` 直接报错） |
 | `prodrug_activation` | bool | 否 | 缺省 `false`；为 `true` 时表示该底物通道负责前药生物活化（如可待因/曲马多经 `CYP2D6`）：遭遇抑制剂判定为药效丧失（`efficacy_loss`）并下调活性代谢物生成，遭遇诱导剂上调活性生成 |
-| `mbi` | bool | 否 | 缺省 `false`；机理型不可逆抑制剂标记（如帕罗西汀、氟西汀、克拉霉素），赋予持久酶失活洗脱特性 |
-| `c50_nm` | number | 否 | 可选游离抑制/诱导半数效应浓度（nM，`> 0`），供动态模拟步进计算瞬时抑制/诱导度 |
+| `mbi` | bool | 否 | 缺省 `false`；机理型不可逆抑制剂标记（如帕罗西汀、氟西汀、MDMA），赋予停药后 7 日酶失活洗脱窗（诱导剂为 14 日） |
+| `c50_nm` / `ki_nm` | number | 否 | 抑制剂表观游离 $K_i$ 或诱导剂 $EC_{50}$（nM，`> 0`）；**仅当显式声明且分子量有效时才启用定量 PK 曲线动态清除/活化缩放**，缺省时安全降级为定性 DDI 告警（禁止拿主观中枢 $EC_{50}$ 冒充肝酶亲和力） |
+| `fu_plasma` | number | 否 | 施害药血浆游离分数 $f_{u,p} \in (0, 1]$，与 `c50_nm` 联用时按游离浓度 $C_u = C_{\text{total}} \cdot f_{u,p}$ 计算酶占据度 |
+| `source` | string | 否 | 可选文献/说明书溯源字符串，附加于机械 CYP 告警的 `sources` 中 |
 
 校验规则：
-- 严格模式（`strict: true`）：元素非对象、`pathway`/`role`/`tier` 不在允许枚举内、或同记录全部非前药活化底物的显式 `fm` 之和 `> 1.0001` 时直接抛 `FormatException`。
+- 严格模式（`strict: true`）：元素非对象、出现未知键名、`pathway`/`role`/`tier` 缺失或不在允许枚举内、`substrate` 缺少显式 `fm`、`fu_plasma ∉ (0, 1]`，或同记录全部非前药活化底物的显式 `fm` 之和 `> 1.0001` 时直接抛 `FormatException`。
 
 ## §30.18 多尺度对数耐受与睡眠/IIV 可选扩展字段（`tolerance_model`、`sleep_pharmacology`）
 
 `DrugRecord` 可选顶层对象字段，用于精细覆盖引擎按药理类别内置的三层耐受动力学参数与睡眠/穿戴耦合参数（缺省时引擎按靶点与类别表自动匹配，100% 向后兼容）：
 
 1. **`tolerance_model`**：
-   - `receptor_class`（string，可选）：`psychedelic_5ht2a`、`mu_opioid`、`catecholamine_stimulant`、`serotonergic_releaser`、`gaba`、`nmda_antagonist`、`cannabinoid_cb1`、`adenosine`、`nicotinic`、`alpha2_agonist`、`beta_blocker`、`alpha2_delta`、`unknown`。
+   - `receptor_class`（string，可选）：`psychedelic_5ht2a`、`mu_opioid`、`catecholamine_stimulant`、`serotonergic_releaser`、`gaba`、`nmda_antagonist`、`cannabinoid_cb1`、`adenosine`、`nicotinic`、`alpha2_agonist`、`beta_blocker`、`alpha2_delta`、`unknown`（`unknown` 不凭空生成耐受移位，`adaptiveShiftMax = 0.0`）。
    - `acute_max`、`tau_acute_h`、`adaptive_max`、`tau_adaptive_d`、`deep_max`、`tau_deep_d`、`synthesis_max`、`tau_synthesis_d`（number，可选，`max >= 0`、`tau > 0`）。
-   - `heavy_ceiling_mg`（number，可选，`> 0`；缺省取 `dosage_tiers.strong`）：深层耐受剂量升级门控分母。
-   - `intrinsic_efficacy`（number，可选，`∈ (0, 1]`，缺省 `1.0`）：部分激动剂（如丁丙诺啡）耐受驱动系数。
+   - `heavy_ceiling_mg`（number，可选，`> 0`；缺省取 `dosage_tiers.max_daily` 或 `dosage_tiers.strong`）：深层耐受剂量升级门控分母。
+   - `intrinsic_efficacy`（number，可选，`∈ [0.0, 1.0]`，缺省 `1.0`）：允许 `0.0` 表示纯竞争性拮抗剂（如纳洛酮，产生零激动剂耐受驱动并按 Gaddum 竞争降低合并激动剂驱动），`0.35` 表示部分激动剂（如丁丙诺啡）。
    - `suppresses_serotonin_synthesis`（bool，可选，缺省 `false`）：开启 MDMA 类慢速色氨酸羟化酶恢复池。
-   - `modulates`（array，可选）：耐受调制边 `[{"target_class": "<receptor_class>", "mu_factor": 0.55}]`（`mu_factor ∈ (0, 2]`，`< 1` 为在体时减缓目标受体耐受发展，如 NMDA 拮抗剂调制 `mu_opioid` / `catecholamine_stimulant`）。
+   - `modulates`（array，可选）：耐受调制边 `[{"target_class": "<receptor_class>", "mu_factor": 0.55}]`（`mu_factor ∈ [0, 2]`，`< 1` 为在体时减缓目标受体耐受发展，如 NMDA 拮抗剂调制 `mu_opioid` / `catecholamine_stimulant`）。
 2. **`sleep_pharmacology`**：
-   - `wake_drive`（`>= 0`，促醒权重）、`sedation_drive`（`>= 0`，镇静促眠权重）、`adenosine_blockade`（`∈ [0, 1]`，腺苷 $A_{2A}$ 过程 S 阻断系数，如咖啡因）、`melatonin_drive`（`>= 0`，MT1/MT2 昼夜节律推进系数）、`hr_bpm_at_ec50`（number，单次常规 $EC_{50}$ 浓度下的预期心率偏移 $\Delta\text{HR}$，供穿戴心率校准参考）。
-   - `iiv`（object，可选）：`omega_cl`、`omega_lag`、`omega_ec50`（`∈ (0, 1.5]`），供无血检时的 P10/P50/P90 个体变异带正交求积与行为/穿戴 MAP 先验使用。
+   - 全部数值字段均按**逐字段覆盖（field-level merge）**合并至机制默认值上：仅声明 `iiv` 或 `hr_bpm_at_ec50` 时不会把未填通道归零。
+   - `wake_drive`（`>= 0`，促醒权重）、`sedation_drive`（`>= 0`，镇静促眠权重）、`adenosine_blockade`（`∈ [0, 1]`，腺苷 $A_{2A}$ 过程 S 阻断系数，如咖啡因）、`melatonin_drive`（`>= 0`，MT1/MT2 昼夜节律推进系数）、`hr_bpm_at_ec50`（number，`∈ [-80, 80]`，单次常规 $EC_{50}$ 浓度下的预期心率偏移 $\Delta\text{HR}$，供穿戴心率校准参考）。
+   - `iiv`（object，可选）：`omega_cl`、`omega_lag`、`omega_ec50`（`∈ (0, 1.5]`），供无血检时的 P10/P50/P90 3 点 Gauss-Hermite 正交求积与行为/穿戴 MAP 先验使用。
+3. 严格模式（`strict: true`）：`tolerance_model`、`tolerance_model.modulates[]`、`sleep_pharmacology`、`sleep_pharmacology.iiv` 出现任意未知键名或越界数值时均直接抛 `FormatException`。
 

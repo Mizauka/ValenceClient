@@ -52,6 +52,8 @@ class EffectSummary {
     this.currentSecondaryOccupancy,
     this.currentClinicalOnset,
     this.isLabCalibrated = false,
+    this.layeredShiftFactor,
+    this.safetyVulnerabilityGap,
   });
 
   final String drugId;
@@ -76,6 +78,8 @@ class EffectSummary {
   final double? currentSecondaryOccupancy;
   final double? currentClinicalOnset;
   final bool isLabCalibrated;
+  final double? layeredShiftFactor;
+  final double? safetyVulnerabilityGap;
 
   bool get isMaintenance => pdMode == PdMode.occupancy;
 }
@@ -190,9 +194,10 @@ Map<String, DrugRecord> extractActiveDrugsForRecompute(
   return subset;
 }
 
-/// Executes the complete pure-Dart PK simulation, lab calibration, subjective/
-/// maintenance PD effect modeling, tolerance pools, active DDI evaluation, and
-/// E2 HRT dynamic SHBG / Vermeulen free estradiol prediction.
+/// Executes the complete pure-Dart PK simulation, lab calibration, optional
+/// behavioral/wearable MAP feedback, subjective/maintenance PD effect modeling,
+/// tolerance pools, active DDI evaluation, and E2 HRT dynamic SHBG / Vermeulen
+/// free estradiol prediction.
 ///
 /// Shared identically by the synchronous fallback path and the native
 /// persistent background worker isolate so both paths stay bit-for-bit aligned.
@@ -265,10 +270,9 @@ PkpdRecomputeResponse runPkpdRecomputePipeline(PkpdRecomputeRequest req) {
     }
   }
 
-  // Build physiologically ratio-clamped [0.25x, 4.0x] calibrated PK outputs for
-  // downstream PD effect curves, receptor tolerance ODE, E2 SHBG prediction,
-  // and DDI clearance tails while keeping rawResults uncalibrated for baseline.
-  final pdPkResults = applyCalibrationsToSimulationOutputs(simList, bands);
+  // Build physiologically ratio-clamped [0.25x, 4.0x] lab-calibrated PK outputs
+  // for downstream PD/tolerance/DDI while keeping rawResults uncalibrated.
+  var pdPkResults = applyCalibrationsToSimulationOutputs(simList, bands);
   final calibratedGroupIds = <String>{};
   for (final s in simList) {
     final band = bands[s.drugName] ?? bands[s.groupId];
@@ -283,6 +287,95 @@ PkpdRecomputeResponse runPkpdRecomputePipeline(PkpdRecomputeRequest req) {
   }
 
   final nowH = req.nowH;
+  final telemetry = req.wearableTelemetry;
+  final effectiveSleepProfile =
+      req.sleepProfile ??
+      ((telemetry != null && !telemetry.isEmpty)
+          ? const SleepHorizonProfile()
+          : null);
+
+  // When wearable/check-in telemetry is provided (reserved generic interface
+  // until native HealthKit / Health Connect adapters are added), fit the
+  // Empirical Bayes MAP posterior first and feed its individual PK/PD shift
+  // back into non-lab-calibrated primary PK/PD/DDI outputs so every surface
+  // stays consistent. Blood-test lab calibration always takes precedence.
+  PersonalPkPosterior? personalPosterior;
+  if (telemetry != null && !telemetry.isEmpty && req.doses.isNotEmpty) {
+    final prelimEff = simulateEffectSeries(
+      req.doses,
+      resolveDrug,
+      pkResults: pdPkResults,
+      weightKg: req.weightKg,
+      physiology: effectivePhys,
+    );
+    final prelimTol = computeToleranceStates(
+      doses: req.doses,
+      resolveDrug: resolveDrug,
+      referenceTimeH: nowH,
+      pkResults: pdPkResults,
+      effectSeries: prelimEff,
+      weightKg: req.weightKg,
+      physiology: effectivePhys,
+    );
+    final prelimTolByGroup = <String, SubstanceToleranceState>{
+      for (final ts in prelimTol)
+        if (ts.groupId.isNotEmpty) ts.groupId: ts else ts.drugId: ts,
+    };
+    personalPosterior = PersonalPkMapUpdater.fitFromWearableBundle(
+      doses: req.doses,
+      drugsById: req.drugsById,
+      telemetry: telemetry,
+      weightKg: req.weightKg,
+      physiology: effectivePhys,
+      sleepProfile: effectiveSleepProfile ?? const SleepHorizonProfile(),
+      toleranceByGroupId: prelimTolByGroup,
+    );
+  }
+
+  final activeInd =
+      (personalPosterior != null && personalPosterior.observationsUsed > 0)
+      ? personalPosterior.individual
+      : IndividualRandomEffects.population;
+  final activeSd =
+      (personalPosterior != null && personalPosterior.observationsUsed > 0)
+      ? personalPosterior.posteriorSd
+      : null;
+
+  final effectiveDoses = activeInd.isPopulation
+      ? req.doses
+      : applyIndividualPkEffects(
+          drugsById: req.drugsById,
+          doses: req.doses,
+          individual: activeInd,
+        ).doses;
+  final effectiveDrugsById = activeInd.isPopulation
+      ? req.drugsById
+      : applyIndividualPkEffects(
+          drugsById: req.drugsById,
+          doses: req.doses,
+          individual: activeInd,
+        ).drugsById;
+  DrugRecord? resolveEffectiveDrug(String id) => effectiveDrugsById[id];
+
+  if (!activeInd.isPopulation) {
+    final mapPk = simulatePk(
+      doses: effectiveDoses,
+      drugsById: effectiveDrugsById,
+      weightKg: req.weightKg,
+      physiology: effectivePhys,
+    );
+    final mapPkByGroup = <String, SimulationOutput>{
+      for (final s in mapPk) s.groupId: s,
+    };
+    pdPkResults = [
+      for (final s in pdPkResults)
+        (calibratedGroupIds.contains(s.groupId.toLowerCase()) ||
+                calibratedGroupIds.contains(s.drugName.toLowerCase()))
+            ? s
+            : (mapPkByGroup[s.groupId] ?? s),
+    ];
+  }
+
   final summaries = simList.map((r) {
     var peak = 0.0;
     var peakIdx = 0;
@@ -328,15 +421,15 @@ PkpdRecomputeResponse runPkpdRecomputePipeline(PkpdRecomputeRequest req) {
   }).toList();
 
   final rawEffList = simulateEffectSeries(
-    req.doses,
-    resolveDrug,
+    effectiveDoses,
+    resolveEffectiveDrug,
     pkResults: pdPkResults,
     weightKg: req.weightKg,
     physiology: effectivePhys,
   );
   final toleranceStates = computeToleranceStates(
-    doses: req.doses,
-    resolveDrug: resolveDrug,
+    doses: effectiveDoses,
+    resolveDrug: resolveEffectiveDrug,
     referenceTimeH: nowH,
     pkResults: pdPkResults,
     effectSeries: rawEffList,
@@ -358,7 +451,8 @@ PkpdRecomputeResponse runPkpdRecomputePipeline(PkpdRecomputeRequest req) {
     for (final d in s.doses) {
       if (d.timeH <= nowH) recentDose = d;
     }
-    final currentR = tolById[s.drugId]?.interpolateReceptorR(nowH) ?? 1.0;
+    final tol = tolById[s.drugId];
+    final currentR = tol?.interpolateReceptorR(nowH) ?? 1.0;
     final rawCurrentIntensity = s.interpolateIntensity(
       nowH,
       applyTolerance: false,
@@ -420,12 +514,14 @@ PkpdRecomputeResponse runPkpdRecomputePipeline(PkpdRecomputeRequest req) {
       currentSecondaryOccupancy: curSecOcc,
       currentClinicalOnset: curOnset,
       isLabCalibrated: isLabCalibrated,
+      layeredShiftFactor: tol?.layered?.shiftFactorNow,
+      safetyVulnerabilityGap: tol?.safetyVulnerabilityGap,
     );
   }).toList();
 
   final activeDdiWarnings = evaluateActiveInteractions(
-    req.doses,
-    resolveDrug,
+    effectiveDoses,
+    resolveEffectiveDrug,
     config: req.ddiConfig,
     nowH: nowH,
     weightKg: req.weightKg,
@@ -456,8 +552,8 @@ PkpdRecomputeResponse runPkpdRecomputePipeline(PkpdRecomputeRequest req) {
   final combinedDepression = req.doses.isEmpty
       ? null
       : evaluateCombinedCnsDepression(
-          doses: req.doses,
-          resolveDrug: resolveDrug,
+          doses: effectiveDoses,
+          resolveDrug: resolveEffectiveDrug,
           pkResults: pdPkResults,
           effectSeries: effList,
           weightKg: req.weightKg,
@@ -467,35 +563,6 @@ PkpdRecomputeResponse runPkpdRecomputePipeline(PkpdRecomputeRequest req) {
     for (final ts in toleranceStates)
       if (ts.groupId.isNotEmpty) ts.groupId: ts else ts.drugId: ts,
   };
-
-  final telemetry = req.wearableTelemetry;
-  final effectiveSleepProfile =
-      req.sleepProfile ??
-      ((telemetry != null && !telemetry.isEmpty)
-          ? const SleepHorizonProfile()
-          : null);
-
-  PersonalPkPosterior? personalPosterior;
-  if (telemetry != null && !telemetry.isEmpty && req.doses.isNotEmpty) {
-    personalPosterior = PersonalPkMapUpdater.fitFromWearableBundle(
-      doses: req.doses,
-      drugsById: req.drugsById,
-      telemetry: telemetry,
-      weightKg: req.weightKg,
-      physiology: effectivePhys,
-      sleepProfile: effectiveSleepProfile ?? const SleepHorizonProfile(),
-      toleranceByGroupId: tolByGroup,
-    );
-  }
-
-  final activeInd =
-      (personalPosterior != null && personalPosterior.observationsUsed > 0)
-      ? personalPosterior.individual
-      : IndividualRandomEffects.population;
-  final activeSd =
-      (personalPosterior != null && personalPosterior.observationsUsed > 0)
-      ? personalPosterior.posteriorSd
-      : null;
 
   SleepHorizonEstimate? sleepHorizon;
   BandedSleepHorizonEstimate? bandedSleepHorizon;

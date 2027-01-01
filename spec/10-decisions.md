@@ -107,10 +107,10 @@
      - **多相缓释制剂与口服进食延迟**：剂量附加字段 `extras.meal_state`（`fasted` / `light` / `full`，见 §20.5）与药物可选 `release_profile` / `meal_lag_scale`（见 §30.15），以质量守恒闭式核精确叠加一阶/慢吸收半衰期/零级与升序渗透泵（如 Concerta、Ritalin LA、Adderall XR）。
      - **通用米氏饱和清除与饱和前药活化**：泛化 RK4 固定/事件分段积分器，同时支持容量限制清除（乙醇、苯妥英、GHB）与容量限制前药生物活化（可待因、二甲磺酸赖右苯丙胺），自动展现出剂量天花板与拖尾延长（见 §30.16）。
      - **CYP/UGT/转运体机械 DDI、实时动态清除缩放与时变联合中枢抑制负荷**：支持可选 `cyp_roles`（底物 $f_m$ / 强中弱抑制剂 / 诱导剂 / `prodrug_activation` / MBI 洗脱期，见 §30.17），双向推导前药失活 vs 毒性蓄积警告、在多药耦合模拟中动态缩放清除率 `clMult`，并输出时变联合呼吸/CNS 抑制负荷曲线与峰值时刻。
-     - **Borbély 双过程睡眠地平线与确定性 IIV 置信带**：耦合过程 S（含腺苷 $A_{2A}$ 拮抗衰减）与过程 C（昼夜节律 + 褪黑素相位修饰）预测最早可持续入睡时刻及 3×3×3 正交求积 P10/P50/P90 个体变异区间。
-  2. **穿戴设备生理与运动数据分层解耦**：
-     - 在纯 Dart 引擎（`valence_pkpd`）定义平台无关的标准化时间序列模型（心率/静息心率/$\Delta\text{HR}$、睡眠时段与入睡时刻、运动负荷/步数/能耗、结构化主观打卡）及阻尼 Levenberg–Marquardt 经验贝叶斯（MAP）个体参数反演器 $(\eta_{CL}, \eta_{\text{lag}}, \eta_{EC50})$（含运动心率混杂剔除与非提示自发打卡 MNAR 降权）。
-     - 在客户端 `lib/services/wearable_telemetry_bridge.dart` 预留统一的 `WearableTelemetrySource` / `WearableTelemetryRegistry` 多源适配器接口（预留 Apple HealthKit、Android Health Connect、Garmin/Oura/第三方导入扩展点），当前提供内存/夹具测试源与空默认源，自动化测试用合成与临床夹具数据全链路验证，不引入未验证的原生插件强绑定。
-- 原因：吸收 GPL-3.0 生态成熟的急性 CNS 耐受、多相剂型、CYP 机械互作与穿戴闭环校准能力，同时保持纯 Dart 引擎跨 6 端零原生依赖与默认离线隐私边界。
+     - **Borbély 启发式双过程睡眠地平线与 3 点 Gauss-Hermite IIV 置信带**：耦合过程 S（含腺苷 $A_{2A}$ 拮抗衰减）与过程 C（昼夜节律 + 褪黑素相位修饰）预测最早可持续入睡时刻，以及 $3 \times 3 \times 3$ 精确 Gauss-Hermite 正交求积（节点 $\pm\sqrt{3}, 0$，权重 $1/6, 2/3, 1/6$）P10/P50/P90 个体变异区间（含删失占比与 `p90Censored` 显式标记）。
+  2. **穿戴设备生理与运动数据分层解耦（当前为预留接口）**：
+     - 在纯 Dart 引擎（`valence_pkpd`）定义平台无关的标准化时间序列模型（心率/静息心率/$\Delta\text{HR}$、睡眠时段与入睡时刻、运动负荷/步数/能耗、结构化主观打卡；入口内置生理边界清洗、Huber 鲁棒残差与 30 分钟中位数降采样）及阻尼 Levenberg–Marquardt 经验贝叶斯（MAP）个体参数反演器 $(\eta_{CL}, \eta_{\text{lag}}, \eta_{EC50})$（含运动心率混杂剔除、非提示自发打卡默认 MNAR 降权及删失睡眠下界铰链残差）。
+     - 在客户端 `lib/services/wearable_telemetry_bridge.dart` 预留统一的 `WearableTelemetrySource` / `WearableTelemetryRegistry` 多源适配器接口（预留 Apple HealthKit、Android Health Connect、Garmin/Oura/第三方导入扩展点），在 `lib/state/pkpd_recompute_pipeline.dart` 贯通穿戴 MAP 后验回灌至未血检校准药物的主 PK/PD/DDI 管线；**当前未接入真实原生穿戴插件、也未在生产 UI 开启睡眠地平线 / IIV 置信带 / 穿戴设置入口**，自动化测试以合成与夹具数据覆盖全链路，待后续各平台适配器完成后再开放 UI。
+- 原因：吸收 GPL-3.0 生态（Piru `0cbcb99`）成熟的急性 CNS 耐受、多相剂型、CYP 机械互作与穿戴闭环校准能力，同时保持纯 Dart 引擎跨 6 端零原生依赖与默认离线隐私边界。
 - 影响：§20.5、§30.15–§30.18、`THIRD_PARTY_LICENSES.md`、`valence_pkpd`、`valence_drug_data_list`、`lib/services/wearable_telemetry_bridge.dart`、`lib/state/pkpd_recompute_pipeline.dart`。
 

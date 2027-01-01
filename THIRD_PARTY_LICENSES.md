@@ -48,6 +48,7 @@ SOFTWARE.
 ## Piru
 
 - **Source**: https://github.com/kageroumado/piru
+- **Upstream Commit**: `0cbcb99f586f9057da217fae100f2d5ba2a21460` (`2026-12-31`)
 - **License**: GNU General Public License v3.0 (`LICENSE`)
-- **Usage**: Multi-timescale log-shift tolerance & differential safety-endpoint equations, multi-phase formulation release & meal-lag kinetics, general RK4 Michaelis-Menten saturable elimination/prodrug activation, ICH M12 CYP/transporter mechanistic DDI & combined CNS depression load index, Borbély Two-Process Sleep Horizon, deterministic quadrature IIV bands, and Empirical Bayes behavioral/wearable MAP personalization adapted into pure Dart in `ValencePKPD` under GPL-3.0.
+- **Usage**: Multi-timescale log-shift tolerance & differential safety-endpoint equations, multi-phase formulation release & meal-lag kinetics, general RK4 Michaelis-Menten saturable elimination/prodrug activation, ICH M12 CYP/transporter mechanistic DDI & combined CNS depression load index, Borbély-inspired Two-Process Sleep Horizon, deterministic Gauss-Hermite quadrature IIV bands, and Empirical Bayes behavioral/wearable MAP personalization adapted into pure Dart in `ValencePKPD` under GPL-3.0 (2027-01-01).
 

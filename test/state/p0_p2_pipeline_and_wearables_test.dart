@@ -73,6 +73,8 @@ void main() {
         'drug_id': 'mph_pipe',
         'name': 'Methylphenidate',
         'ddi_class': 'stimulant',
+        'journal_group': 'prescription',
+        'tags': ['journal'],
         'model_type': 'one_compartment',
         'group_id': 'mph_pipe',
         'dose_unit': 'mg',
@@ -182,6 +184,21 @@ void main() {
       expect(resp.bandedSleepHorizon, isNotNull);
       expect(resp.bandedSleepHorizon!.median.delayHours, greaterThan(0.5));
       expect(resp.iivPkBands, hasLength(1));
+
+      // Verify MAP posterior feeds back into primary calibratedPkResults & EffectSummary.
+      final rawAt22 = interpolateConcentration(
+        resp.rawResults.single.timeH,
+        resp.rawResults.single.concentrations,
+        22.0,
+      )!;
+      final mapAt22 = interpolateConcentration(
+        resp.calibratedPkResults.single.timeH,
+        resp.calibratedPkResults.single.concentrations,
+        22.0,
+      )!;
+      expect(mapAt22, greaterThan(rawAt22));
+      expect(resp.effectSummaries.single.layeredShiftFactor, isNotNull);
+      expect(resp.effectSummaries.single.layeredShiftFactor!, greaterThan(1.0));
     });
   });
 }
